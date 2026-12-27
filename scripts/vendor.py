@@ -10,7 +10,7 @@ GOLDEN/older/<major.minor>/. OLDER's major.minors are also written as compiled c
 A patch of the newest: change TAG, run sync, then the tests. A new minor: put the old TAG
 in OLDER, set TAG, run sync, then the tests.
 """
-import hashlib, json, os, re, shutil, subprocess, sys
+import hashlib, json, os, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

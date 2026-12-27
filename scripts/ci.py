@@ -27,6 +27,8 @@ def plan(files):
     for path in files:
         if re.fullmatch(r"(?:[^/]+|docs/.+)\.md", path) or path.startswith("docs/desktop/"):
             continue
+        if path in ("ruff.toml", "scripts/lint-scripts"):
+            continue  # the `changes` job itself runs that linter
         if path.startswith("config/detekt/"):
             jobs.add("detekt")
             continue
@@ -93,6 +95,7 @@ def after_pr(files):
 def tests():
     assert plan([]) == plan(["new-file"]) == plan(["app/build.gradle.kts"]) == FULL
     assert plan(["docs/PORTING.md"]) == set()
+    assert plan(["ruff.toml", "scripts/lint-scripts"]) == set() and not needs_macs(["ruff.toml", "scripts/lint-scripts"])
     assert plan(["desktop/src/test/Window.kt"]) == {"desktop"}
     assert plan(["desktop/steam/game_actions.vdf"]) == {"desktop", "package"}
     assert plan(["app/src/main/kotlin/A.kt"]) == {"android", "emulator"}
