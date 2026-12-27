@@ -42,3 +42,20 @@ subprojects {
 val appVersion = Regex("""versionName = "([^"]+)"""").find(rootProject.file("app/build.gradle.kts").readText())
     ?.groupValues?.get(1) ?: error("no versionName in app/build.gradle.kts")
 extra["desktopVersion"] = appVersion
+
+// Detekt, for mistakes the compiler and Android lint let through (docs/PORTING.md "Lint and
+// warnings"). It reads the sources as they are, in every module at once, and builds nothing.
+// `detektBaseline` writes what is there now into config/detekt/baseline.xml.
+val detektTool by configurations.creating
+dependencies { detektTool(libs.detekt.cli) }
+listOf("detekt" to emptyList(), "detektBaseline" to listOf("--create-baseline")).forEach { (task, extra) ->
+    tasks.register<JavaExec>(task) {
+        group = "verification"
+        description = if (extra.isEmpty()) "Checks the Kotlin for mistakes." else "Rewrites detekt's baseline."
+        classpath = detektTool
+        mainClass = "io.gitlab.arturbosch.detekt.cli.Main"
+        args("--input", "app/src,desktop/src,engine/src,input/src,pitch/src,renderer/src,ui/src,buildSrc/src")
+        args("--config", "config/detekt/detekt.yml", "--baseline", "config/detekt/baseline.xml", "--parallel")
+        args(extra)
+    }
+}

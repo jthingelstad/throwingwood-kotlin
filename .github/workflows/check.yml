@@ -32,6 +32,7 @@ jobs:
       packages: ${{ steps.plan.outputs.packages }}
       goldens: ${{ steps.plan.outputs.goldens }}
       device: ${{ steps.plan.outputs.device }}
+      detekt: ${{ steps.plan.outputs.detekt }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -125,6 +126,23 @@ jobs:
       - run: ./gradlew :app:lintDebug
       - if: failure()
         run: cat app/build/reports/lint-results-debug.txt
+
+  detekt:
+    needs: changes
+    if: needs.changes.outputs.detekt == 'true'
+    # Detekt over every module's Kotlin, without an Android SDK (docs/PORTING.md "Lint and warnings")
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - run: ./gradlew detekt
 
   device:
     needs: changes
@@ -417,7 +435,7 @@ jobs:
           retention-days: 7
 
   check:
-    needs: [changes, android, lint, device, golden, engine, windows, package]
+    needs: [changes, android, lint, detekt, device, golden, engine, windows, package]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -432,6 +450,7 @@ jobs:
             .changes.result == "success" and
             .android.result == expected($plan.android) and
             .lint.result == expected($plan.android) and
+            .detekt.result == expected($plan.detekt) and
             .engine.result == expected($plan.engine) and
             .windows.result == expected($plan.desktop) and
             .package.result == expected($plan.package) and
