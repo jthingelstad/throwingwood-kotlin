@@ -365,6 +365,11 @@ types (`!!` among them), which detekt gets wrong across our shared and platform 
 `UnusedImports` (177, harmless); `TooGenericExceptionCaught` (a coroutine here rethrows
 `CancellationException` and then catches the rest); and size, naming and layout.
 
+`scripts/lint-scripts` runs ruff over the Python and shellcheck over the shell, for mistakes
+and nothing about style; CI's `changes` job runs it. Both versions are pinned in the script
+and fetched by `pipx`; the Python rules are `ruff.toml`. A line that is right as it is says so
+with its reason (`# noqa: B023 (why)`, or `# shellcheck disable=SC2034` under a comment).
+
 One skipped check is a question about the product. `allowBackup` is false, but on Android 12
 and later a phone-to-phone transfer still copies the app's data unless
 `dataExtractionRules` says not to.

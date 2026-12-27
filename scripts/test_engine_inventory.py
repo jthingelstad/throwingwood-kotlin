@@ -12,7 +12,7 @@ class PackagedEngines(unittest.TestCase):
         vendor = dict(engine="v3.3.0", older=["v3.2.1"],
                       files={ASSETS+k: sha256(v).hexdigest() for k,v in files.items()})
         for prefix in ("", "assets/", "base/assets/"):
-            def check(items):
+            def check(items, prefix=prefix):
                 archive = BytesIO()
                 with ZipFile(archive, "w") as package:
                     for name, value in items.items():

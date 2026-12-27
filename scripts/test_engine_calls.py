@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import engine_calls
-from engine_calls import called, check, listed, sources, ROOT
+from engine_calls import called, check, listed, sources
 
 
 class Scan(unittest.TestCase):
