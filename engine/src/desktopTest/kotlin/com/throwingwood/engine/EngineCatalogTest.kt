@@ -26,6 +26,12 @@ class EngineCatalogTest {
         assertEquals(bundled.versions[0], bundled.engine().version)
     }
 
+    @Test fun onlyTheEngineTheCWasMadeFromRunsIt() = withTwo { catalog ->
+        fun native(engine: Engine) = engine.trusted("return tostring(tw.world.native == true)")
+        assertEquals("true", native(catalog.engine()))
+        assertEquals("false", native(catalog.engine(catalog.carries[1])))
+    }
+
     @Test fun anOlderEngineIsCarriedBesideTheNewestAndMadeOnlyWhenAsked() = withTwo { catalog ->
         val (newest, old) = catalog.carries
         assertTrue(EngineCatalog.compare(old, newest) < 0)

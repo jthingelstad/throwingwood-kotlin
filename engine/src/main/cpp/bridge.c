@@ -9,6 +9,8 @@
 #include "lualib.h"
 #include "lauxlib.h"
 
+int kubb_physics_open(lua_State *L);
+
 // A desktop JVM may start in a localized environment. Lua uses strcoll
 // when sorting JSON keys, and strtod/printf for numbers. Run Lua under
 // the reference C locale without changing the process or the next JNI call.
@@ -109,6 +111,14 @@ JNIEXPORT jlong JNICALL ENGINE(create)(JNIEnv *e, jobject self) {
     lua_newtable(L);
     lua_setglobal(L, "__kubbSources");
     return (jlong)(intptr_t)L;
+}
+
+// The physics in C, for the engine it was made from (Engine.kt), before its modules run.
+JNIEXPORT void JNICALL ENGINE(physics)(JNIEnv *e, jobject self, jlong p) {
+    LUA_LOCALE;
+    lua_State *L = (lua_State *)(intptr_t)p;
+    kubb_physics_open(L);
+    lua_settop(L, 0);
 }
 
 JNIEXPORT void JNICALL ENGINE(module)(JNIEnv *e, jobject self, jlong p,
