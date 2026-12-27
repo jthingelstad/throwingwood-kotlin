@@ -10,7 +10,7 @@ GOLDEN/older/<major.minor>/. OLDER's major.minors are also written as compiled c
 A patch of the newest: change TAG, run sync, then the tests. A new minor: put the old TAG
 in OLDER, set TAG, run sync, then the tests.
 """
-import hashlib, json, os, shutil, subprocess, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v4.1.7"
+TAG = "v4.1.8"
 OLDER = []
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
@@ -49,6 +49,9 @@ MODE_SOURCES = {"kubb.svg": "src/ui/look/kubb-mode.svg", "kubb-home.svg": "src/u
                 **{f"{m}.svg": f"src/modes/{m}/art.svg" for m in ("baseball", "power", "speed")},
                 **{f"{m}-home.svg": f"src/modes/{m}/home-background.svg" for m in ("baseball", "power", "speed")}}
 CPP = "engine/src/main/cpp"
+# The newest engine's physics in C (kubb-engine docs/NATIVE.md), only its own files.
+PHYSICS = CPP+"/CPhysics"
+PHYSICS_FILE = re.compile(r"native/phys\w*\.[ch]")
 ART = "renderer/src/main/assets"
 APP = "app/src/main"
 WEB_TESTS = "pitch/src/androidUnitTest/resources"
@@ -68,13 +71,18 @@ def golden_dir(tag):
     return GOLDEN if tag == TAG else f"{GOLDEN}/older/{minor(tag)}"
 
 def supported():
+    manifest = json.loads((ROOT/engine_dir(TAG)/"engine.json").read_bytes())
     names = ", ".join(f'"{minor(tag)}"' for tag in OLDER)
     return ("package com.throwingwood.engine\n\n"
             "// Written by scripts/vendor.py sync from its OLDER (never by hand): the older engines\n"
             "// this build carries beside the newest, by major.minor, newest first (docs/ENGINES.md).\n"
             "object Supported {\n"
             f"    const val NEWEST = \"{minor(TAG)}\"\n"
-            f"    val older: List<String> = listOf({names})\n"
+            f"    val older: List<String> = listOf({names})\n\n"
+            "    // The engine the physics in C was made from, and the C's hash in its engine.json:\n"
+            "    // any other engine runs its physics in Lua (Engine.kt).\n"
+            f"    const val PHYSICS_ENGINE = \"{manifest['version']}\"\n"
+            f"    const val PHYSICS_HASH = \"{manifest['native']['native/phys_gen.h']}\"\n"
             "}\n")
 
 def read(repo, *args):
@@ -99,7 +107,7 @@ def check_older():
 def sync():
     check_older()
     # every engine and corpus written afresh: nothing of a dropped engine stays behind
-    for path in (ENGINE, ENGINES, f"{GOLDEN}/older", f"{GOLDEN}/development"):
+    for path in (ENGINE, ENGINES, PHYSICS, f"{GOLDEN}/older", f"{GOLDEN}/development"):
         shutil.rmtree(ROOT/path, ignore_errors=True)
     for tag in (TAG, *OLDER):
         for src in ENGINE_PATHS:
@@ -107,6 +115,7 @@ def sync():
                     lambda name: name.endswith(".lua") or name in ("LICENSE", "engine.json"))
         for file in GOLDEN_FILES:
             install("kubb-engine", tag, "tests/golden/"+file, golden_dir(tag)+"/"+file)
+    install("kubb-engine", TAG, "native", PHYSICS, PHYSICS_FILE.fullmatch)
     (ROOT/SUPPORTED).write_text(supported())
     shutil.rmtree(ROOT/TEST_PATCH, ignore_errors=True)
     manifest = json.loads(read("kubb-engine", "show", REFERENCE+":engine.json"))
@@ -173,7 +182,7 @@ def check_art():
 
 def inventory():
     files={}
-    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values()), *(MODE_ART+"/"+f for f in MODE_SOURCES)]:
+    for name in [ENGINE, ENGINES, SUPPORTED, GOLDEN, CPP+"/CLua", CPP+"/CMusl", PHYSICS, ART, APP+"/res/font", APP+"/res/drawable-nodpi", WEB_TESTS, TEST_PATCH, *(TEST_ROOT+"/"+f for f in FIXTURES), *(APP+"/assets/"+f for f in CHIP_FILES.values()), *(MODE_ART+"/"+f for f in MODE_SOURCES)]:
         root=ROOT/name
         for path in ([root] if root.is_file() else root.rglob("*")):
             if path.is_file():
@@ -197,12 +206,21 @@ def check_engine(tag):
     assert minor(corpus["version"])==minor(tag), f"{golden_dir(tag)}: the corpus is {corpus['version']}'s, the engine {tag}"
     print(minor(tag), tag, len(manifest["files"]), "engine modules verified")
 
+def check_physics():
+    """The C is the newest engine's own, byte for byte, as its engine.json says."""
+    native=json.loads((ROOT/ENGINE/"engine.json").read_bytes())["native"]
+    want={n.split("/")[-1]: h for n,h in native.items() if PHYSICS_FILE.fullmatch(n)}
+    have={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT/PHYSICS).iterdir()}
+    assert want and want==have, f"{PHYSICS} differs from {TAG}'s engine.json (run sync)"
+    print(len(want), "physics files verified")
+
 def check():
     check_older()
     if inventory()!=json.loads((ROOT/"scripts/vendor.json").read_text()):
         sys.exit("Vendor drift")
     for tag in (TAG, *OLDER):
         check_engine(tag)
+    check_physics()
     # Each preview module is an exact copy, possibly shared with the current engine.
     reference=json.loads((ROOT/TEST_PATCH/"engine.json").read_bytes())
     assert "v"+reference["version"]==REFERENCE

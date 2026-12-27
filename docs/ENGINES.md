@@ -53,7 +53,7 @@ pitch can be reopened without starting a new game.
 
 The two web recordings in `desktop/src/test/resources/` come from the pinned
 `FIXTURE_WEB` commit. `BaseballHandTest` verifies both using native Lua.
-The test-only v4.0.18 reference shares identical files with 4.1.7 and uses
+The test-only v4.0.18 reference shares identical files with 4.1.8 and uses
 `reference-engine/` for its own manifest and any different files. Vendor check
 verifies every module hash against each release's manifest. `LocalGameTest`
 drives the desktop UI and writes pictures under `desktop/build/review/baseball/`.
@@ -106,6 +106,15 @@ During Baseball or Power a state with `mayClaim: true` also accepts
 deadline passes. It is test code only. Never send production accounts to the controller.
 
 
+## The physics in C
+
+From 4.1.8 the engine's physics also comes in C, made from its Lua (kubb-engine
+`docs/NATIVE.md`), and a throw costs about a tenth of what it did. `scripts/vendor.py`
+copies it to `engine/src/main/cpp/CPhysics`; `CMakeLists.txt` builds it with Lua's own flags
+and musl's maths. `Engine.kt` opens it before the engine loads, only when the engine's
+`engine.json` names that very C: any other engine runs its physics in Lua. The golden
+corpus plays on the C.
+
 ## Adding an engine
 
 When kubb-engine tags the next minor (3.3.0 beside 3.2.0):
@@ -132,7 +141,7 @@ and through a Pitch's `call("x")`, `callOn(lua, "x")` and `edit("x")` (`pitch.x`
 chosen in place counts each of its names. A name passed in as a parameter must be one of
 the forwarders the script knows, so a new one fails until the script reads it. An
 engine with no `calls` (3.3.0 and older) is skipped with a note;
-the newest carried engine (4.1.7) is checked against its own list, so a call the engine
+the newest carried engine (4.1.8) is checked against its own list, so a call the engine
 drops fails there.
 
 ## How each match picks its engine
@@ -171,7 +180,7 @@ A setting is never hidden or dropped: the document keeps it for the next match o
 
 ## Testing with a second engine
 
-The build carries 4.1.7 alone. While a
+The build carries 4.1.8 alone. While a
 build carries one engine, `twoEngines` makes a second: `EngineCatalog.withOlderCopy`
 writes the newest relabelled one minor below (3.3's is 3.2.9: version.lua's VERSION,
 engine.json's version and version.lua's hash rewritten), so the two play alike but name

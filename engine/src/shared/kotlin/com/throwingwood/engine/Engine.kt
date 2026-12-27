@@ -26,6 +26,7 @@ class Engine internal constructor(client: String, read: (String) -> ByteArray) :
     private var pointer = create().also { check(it != 0L) }
     override val version: String
     private external fun create(): Long
+    private external fun physics(handle: Long)
     private external fun module(handle: Long, key: ByteArray, code: ByteArray)
     private external fun invoke(handle: Long, method: ByteArray?, data: ByteArray): ByteArray
     private external fun destroy(handle: Long)
@@ -33,6 +34,8 @@ class Engine internal constructor(client: String, read: (String) -> ByteArray) :
     init {
         try {
             val manifest = JSONObject(read("engine.json").decodeToString())
+            if (manifest.str("version") == Supported.PHYSICS_ENGINE &&
+                manifest.child("native").str(PHYSICS) == Supported.PHYSICS_HASH) physics(pointer)
             for (path in manifest.getJSONObject("files").keys()) {
                 module(pointer, path.removeSuffix(".lua").encodeToByteArray(), read(path))
             }
@@ -82,6 +85,8 @@ class Engine internal constructor(client: String, read: (String) -> ByteArray) :
 
     companion object {
         init { System.loadLibrary("kubb") }
+        /** The C made from the engine's Lua: an engine whose release names other C runs its Lua. */
+        private const val PHYSICS = "native/phys_gen.h"
         private const val BOOT = """
             local sources, loaded = __kubbSources, {}
             __kubbSources = nil
