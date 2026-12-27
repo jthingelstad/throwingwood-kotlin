@@ -353,6 +353,18 @@ finding, or put `@SuppressLint` on the declaration with the reason. What lint is
 everywhere is in `app/build.gradle.kts`, with why: newer versions of other people's
 libraries, and style.
 
+`./gradlew detekt` (a few seconds; CI's `detekt` job, for any Kotlin change) looks for the
+mistakes those two let through: an exception caught and never looked at, parameters and
+private members nothing uses, a `finally` that throws, an empty branch. The
+rules are `config/detekt/detekt.yml`, the version `gradle/libs.versions.toml`. What was
+there when it came is in `config/detekt/baseline.xml` and passes; anything new fails. Name
+a caught exception `_` when ignoring it is meant, and otherwise put
+`@Suppress("RuleName")` on the declaration with the reason. After fixing an old finding,
+`./gradlew detektBaseline` takes it out; never use it to let a new one in. Off on purpose: rules that need
+types (`!!` among them), which detekt gets wrong across our shared and platform sources;
+`UnusedImports` (177, harmless); `TooGenericExceptionCaught` (a coroutine here rethrows
+`CancellationException` and then catches the rest); and size, naming and layout.
+
 One skipped check is a question about the product. `allowBackup` is false, but on Android 12
 and later a phone-to-phone transfer still copies the app's data unless
 `dataExtractionRules` says not to.

@@ -27,6 +27,9 @@ def plan(files):
     for path in files:
         if re.fullmatch(r"(?:[^/]+|docs/.+)\.md", path) or path.startswith("docs/desktop/"):
             continue
+        if path.startswith("config/detekt/"):
+            jobs.add("detekt")
+            continue
         if UI.match(path):
             jobs.add("emulator")
         if re.match(r"engine/src/(shared|golden|androidMain|androidInstrumentedTest|desktopMain|desktopTest)/kotlin/", path):
@@ -72,7 +75,7 @@ def outputs(selected, macs):
     device = (["ui"] if "emulator" in selected else []) + \
         ([f"golden {k}/{DEVICE_SHARDS}" for k in range(DEVICE_SHARDS)] if "golden" in selected else [])
     flags = {**{key: key in selected for key in FULL - {"native", "emulator"}},
-             "golden": goldens, "engine": engine, "package": package, "phone": device}
+             "detekt": selected - {"emulator"}, "golden": goldens, "engine": engine, "package": package, "phone": device}
     return {**{key: str(bool(value)).lower() for key, value in sorted(flags.items())},
             "engines": json.dumps(engine or ["none"]),
             "packages": json.dumps(package or ["none"]),
@@ -100,6 +103,10 @@ def tests():
     assert plan(["engine/src/main/cpp/A.c", "README.md"]) == FULL
     assert plan(["engine/src/shared/kotlin/Engine.kt"]) == {"android", "desktop", "golden", "emulator"}
     assert plan(["input/src/androidMain/a.kt", "ui/src/desktopMain/b.kt"]) == {"android", "desktop", "package", "emulator"}
+    # detekt reads every module's Kotlin: beside any build, and by itself for its own files
+    assert plan(["config/detekt/baseline.xml"]) == {"detekt"} and not needs_macs(["config/detekt/baseline.xml"])
+    for selected, runs in ((FULL, "true"), ({"desktop"}, "true"), ({"detekt"}, "true"), ({"emulator"}, "false"), (set(), "false")):
+        assert outputs(selected, set())["detekt"] == runs, selected
     full = outputs(FULL, FULL)
     assert len(json.loads(full["goldens"])["include"]) == 8 and json.loads(full["device"]) == ["ui", *(f"golden {k}/6" for k in range(6))]
     kotlin = plan(["engine/src/shared/kotlin/Engine.kt"])

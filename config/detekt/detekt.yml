@@ -1,0 +1,48 @@
+# The rules detekt holds the Kotlin to: mistakes, not style. A rule not named here is off
+# (docs/PORTING.md "Lint and warnings" says why for the ones someone would look for).
+# Detekt reads the sources without compiling them, so only rules that need no types work.
+config:
+  validation: true
+  warningsAsErrors: true
+processors:
+  exclude: [DetektProgressListener]
+console-reports:
+  exclude: [ProjectStatisticsReport, ComplexityReport, NotificationReport, FindingsReport, FileBasedFindingsReport]
+
+potential-bugs:
+  EqualsAlwaysReturnsTrueOrFalse: { active: true }
+  EqualsWithHashCodeExist: { active: true }
+  ExplicitGarbageCollectionCall: { active: true }
+  InvalidRange: { active: true }
+  IteratorHasNextCallsNextMethod: { active: true }
+  IteratorNotThrowingNoSuchElementException: { active: true }
+  UnconditionalJumpStatementInLoop: { active: true }
+  WrongEqualsTypeParameter: { active: true }
+
+coroutines:
+  GlobalCoroutineUsage: { active: true }
+
+empty-blocks:
+  EmptyCatchBlock: { active: true }
+  EmptyDoWhileBlock: { active: true }
+  EmptyFinallyBlock: { active: true }
+  EmptyForBlock: { active: true }
+  EmptyIfBlock: { active: true }
+  EmptyTryBlock: { active: true }
+  EmptyWhenBlock: { active: true }
+
+exceptions:
+  ExceptionRaisedInUnexpectedLocation: { active: true }
+  NotImplementedDeclaration: { active: true }
+  RethrowCaughtException: { active: true }
+  # an exception nobody looks at: name it _ when that is meant
+  SwallowedException: { active: true }
+  ThrowingExceptionFromFinally: { active: true }
+  ThrowingExceptionsWithoutMessageOrCause: { active: true }
+  ThrowingNewInstanceOfSameException: { active: true }
+
+style:
+  UnusedParameter: { active: true }
+  UnusedPrivateClass: { active: true }
+  UnusedPrivateMember: { active: true }
+  UnusedPrivateProperty: { active: true, allowedNames: '_|ignored|expected|serialVersionUID|[ijk]' }

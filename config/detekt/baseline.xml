@@ -1,0 +1,26 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>SwallowedException:Crashes.kt$Crashes$e: Exception</ID>
+    <ID>SwallowedException:Game.kt$Game$e:Exception</ID>
+    <ID>SwallowedException:Game.kt$Game$e:NotCarried</ID>
+    <ID>SwallowedException:Pitch.kt$Pitch$e: Exception</ID>
+    <ID>SwallowedException:PitchChips.kt$PitchChips$e:Exception</ID>
+    <ID>SwallowedException:Storage.kt$Vault$first: Exception</ID>
+    <ID>UnusedParameter:BadgeArt.kt$BadgeArt$path:String</ID>
+    <ID>UnusedParameter:DesktopUI.kt$g:Game</ID>
+    <ID>UnusedParameter:Guests.kt$failed:(String)-&gt;Unit={g.error=it}</ID>
+    <ID>UnusedParameter:Guests.kt$g:Game</ID>
+    <ID>UnusedParameter:Guests.kt$got:(org.json.JSONObject)-&gt;Unit</ID>
+    <ID>UnusedParameter:PowerHud.kt$H:Dp</ID>
+    <ID>UnusedParameter:PowerHud.kt$W:Dp</ID>
+    <ID>UnusedParameter:PowerHud.kt$tall:Boolean</ID>
+    <ID>UnusedParameter:RaceHud.kt$tall:Boolean</ID>
+    <ID>UnusedParameter:Wood.kt$key:String</ID>
+    <ID>UnusedParameter:Wood.kt$size:androidx.compose.ui.geometry.Size</ID>
+    <ID>UnusedPrivateMember:RaceTest.kt$RaceTest$private fun king(a:JSONObject,b:JSONObject,vararg of:Pair&lt;String,Any?&gt;)</ID>
+    <ID>UnusedPrivateProperty:Hud.kt$val names=n.child("teams")</ID>
+    <ID>UnusedPrivateProperty:PaperScreen.kt$val compact=maxHeight&lt;565.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale&gt;1.35f</ID>
+  </CurrentIssues>
+</SmellBaseline>
