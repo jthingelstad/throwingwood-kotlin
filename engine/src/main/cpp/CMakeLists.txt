@@ -47,6 +47,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_compile_options(twp PRIVATE "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/linux_math.h")
 endif()
 target_compile_options(twp PRIVATE -include twl_config.h -w)
+if(NOT ANDROID AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    # The physics asks for the machine's own roundings and square roots. A plain x86-64 has
+    # no rounding instruction, so the compiler would call the platform's floor and ceil:
+    # musl's instead. Its square root is the machine's, once errno is out of it.
+    target_compile_options(twp PRIVATE -fno-math-errno)
+    target_compile_definitions(twp PRIVATE __builtin_floor=twm_floor __builtin_ceil=twm_ceil)
+endif()
 add_library(kubb SHARED bridge.c)
 target_include_directories(kubb PRIVATE CLua/include)
 target_link_libraries(kubb PRIVATE twl twp twm)
