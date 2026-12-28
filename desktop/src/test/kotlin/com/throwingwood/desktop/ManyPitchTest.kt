@@ -55,6 +55,40 @@ class ManyPitchTest {
     }
 
     /** Kubb 99 is played to its end with everybody out, and the last one in is the same on every screen. */
+    /** Two come at once and the other's write lands first: the place is asked for again, with nothing said. */
+    @Test fun aPlaceTakenByItselfIsAskedForAgain()=shared(PlayedPitch("baseball")) {
+        val host=player("a","Lucky Larch");host.openInvitation(code)
+        until("host") {host.pitch?.canWrite==true && ModePitch.racers(doc).size==1}
+        beatNext=true
+        val late=player("b","Kind Kapok");late.openInvitation(code)
+        until("both") {!beatNext && late.pitch?.canWrite==true && ModePitch.racers(doc).size==2}
+        assertEquals("",late.pitch!!.status)
+        // it is asked for once a visit: who gives it up is left without
+        late.pitch!!.edit("joinTeam",obj("id" to late.pitch!!.you,"side" to org.json.JSONObject.NULL))
+        until("only watching") {late.pitch!!.canWrite && ModePitch.racers(doc).size==1}
+        host.pitch!!.edit("setOptions",obj("options" to obj("innings" to 3)))
+        until("written") {host.pitch!!.canWrite && late.pitch!!.canWrite}
+        delay(200)
+        assertEquals(1,ModePitch.racers(doc).size)
+    }
+    /** Another game was picked and begun while somebody's line was down: they come back to its board, not the lobby. */
+    @Test fun aNewGameBegunWhileAwayIsOpenedOnReturn()=shared(PlayedPitch("baseball")) {
+        val host=player("a","Lucky Larch");host.openInvitation(code)
+        until("host") {host.pitch?.canWrite==true && ModePitch.racers(doc).size==1}
+        val other=player("b","Kind Kapok");other.openInvitation(code)
+        until("both") {other.pitch?.canWrite==true && host.pitch!!.canWrite && ModePitch.racers(doc).size==2}
+        away(other.pitch!!.you,next=host.pitch!!.you)
+        assertTrue(host.pitch!!.playNext(KubbMode.SPEED))
+        until("picked") {host.pitch!!.canWrite && host.pitch!!.mode==KubbMode.SPEED}
+        host.pitch!!.startRace {stamp()}
+        until("begun") {host.page==Page.BOARD && host.pitch!!.n==1}
+        shut.clear()
+        until("back") {other.pitch!!.live && other.pitch!!.n==1}
+        assertEquals(KubbMode.SPEED,other.pitch!!.mode)
+        assertEquals(Page.BOARD,other.page)
+        assertEquals(host.session.variant.child("lanes").length(),other.session.variant.child("lanes").length())
+    }
+
     @Test fun theEndIsThePitchs()=shared(PlayedPitch("speed","many")) {
         val a=player("a","Lucky Larch");a.openInvitation(code)
         until("host") {a.pitch?.canWrite==true && ModePitch.racers(a.pitch!!.doc).size==1}
