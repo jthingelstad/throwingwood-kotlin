@@ -133,18 +133,11 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         revision++
     }
 
-    // Only an explicit Host action defers a request. Leaving the lesson
-    // discards the draft without ever creating a pitch on the server.
-    private var host:(()->Unit)?=null
-    val hosting get()=host!=null
-    val needsLesson get()=!taught.exists
-    fun abandon() { lesson=null; host=null }
-
-    fun teachHost(game:Game,mode:KubbMode,create:()->Unit) {
-        target=Target.valueOf(mode.name)
-        host=create
-        field(game,Lesson.GUIDED)
-    }
+    /** The lesson opens by itself only before a new player's first game on their own or first practice (the
+     * web's newPlayer; Jamie, 2026-12-27): never for a device that has thrown or an account with games, and
+     * never on the way to a pitch. How to throw opens it for anybody. */
+    val needsLesson get()=!taught.exists && progress.newcomer
+    fun abandon() { lesson=null }
 
     fun start(game:Game,which:Target,resume:Boolean,scene:String,teach:Boolean=false) {
         this.scene=scene
@@ -153,7 +146,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
             game.error=ModePitch.PAUSED
             return
         }
-        if(!resume && (teach || !taught.exists)) field(game,Lesson.GUIDED)
+        if(!resume && (teach || needsLesson)) field(game,Lesson.GUIDED)
         else open(game,resume)
     }
 
@@ -168,11 +161,6 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         if(!taught.exists) progress.decision(skip)
         taught.save(obj("handTaught" to true))
         lesson=null
-        host?.let { create ->
-            game.home()
-            create()
-            return
-        }
         if(!game.mayStart(target.mode)) {
             game.home()
             game.error=ModePitch.PAUSED
@@ -265,26 +253,11 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
             "B" to side(bot,obj("name" to bot,"level" to rank))))
 }
 
-/** Guide new hosts before reserving a room. Joins, watches, group moves
- * and resumptions never detour to a lesson while a peer may be waiting. */
+/** What may stop a new pitch here, said before one is asked for. */
 internal fun Game.beforeHosting(mode:KubbMode=KubbMode.KUBB,create:()->Unit) {
     onlineRefusal()?.let {error=it;return}
     if(mode!=KubbMode.KUBB && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
-    val stage=localGames
-    if(stage==null || !stage.needsLesson)return create()
-    val owner=accountId
-    val from=page
-    home()
-    openLocal {
-        stage.teachHost(this,mode) {
-            if(owner==accountId) {
-                page=from
-                val refusal=onlineRefusal()
-                if(refusal==null)create() else error=refusal
-            }
-        }
-        page=Page.BOARD
-    }
+    create()
 }
 
 fun Game.startMode(mode:KubbMode,resume:Boolean=false)=startLocal(LocalGames.Target.valueOf(mode.name),resume)

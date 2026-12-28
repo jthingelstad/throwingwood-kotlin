@@ -128,7 +128,14 @@ class ApiExchangesTest {
         "POST /reel" to "retired (API.md: it answers every call with an error)",
     )
 
+    /** Routes the web has recorded since the exchanges this app carries (scripts/vendor.py WEB), and the web version
+     * that had them first. Moving WEB records them: each then goes to [CALLED], which the check below asks for. */
+    private val NEWER: Map<String, String> = mapOf(
+        "POST /account/games/match" to "4.0.27",
+    )
+
     @Test fun everyRouteIsCalledOrListed() {
+        assertEquals(emptySet(), NEWER.keys intersect routes, "recorded now: move it to CALLED")
         assertEquals(1, file.getInt("schema"))
         assertEquals(emptySet(), CALLED.keys intersect NOT_CALLED.keys)
         assertEquals(emptySet(), (CALLED.keys + NOT_CALLED.keys) - routes, "listed here but not recorded")
@@ -154,9 +161,9 @@ class ApiExchangesTest {
                 }
             }
         assertTrue(sent.size > 40, "the scan found too few calls: $sent")
-        val unknown = sent.filterKeys { it !in routes }
+        val unknown = sent.filterKeys { it !in routes && it !in NEWER }
         assertTrue(unknown.isEmpty(), "sent but not an api route (a wrong method or path): $unknown")
-        val unlisted = sent.keys - CALLED.keys
+        val unlisted = sent.keys - CALLED.keys - NEWER.keys
         assertTrue(unlisted.isEmpty(), "sent but not in CALLED: $unlisted")
     }
 

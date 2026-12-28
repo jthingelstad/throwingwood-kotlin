@@ -66,20 +66,19 @@ class ModeLedgerTest {
         assertEquals(ModeLedger.Status.DONE,ModeLedger.status(row().put("badges",JSONArray()).put("chips",0)))
         val states=mutableListOf<ModeLedger.Status>()
         var i=0
-        ModeLedger.follow(key,{url->
+        ModeLedger.follow(key,{ask->
+            assertEquals("""{"variant":"speed","id":"$id"}""".let(::JSONObject).toString(),JSONObject(ask.toString()).toString())
             when(++i) {
-                1 -> obj("games" to JSONArray().put(row().put("checked",JSONObject.NULL)))
-                2 -> obj("games" to JSONArray().put(row().put("game","many")),"next" to "next+page")
-                3 -> {
-                    assertEquals("account/games?variant=speed&cursor=next%2Bpage",url)
-                    obj("games" to JSONArray().put(row().put("badges",JSONObject.NULL)))
-                }
-                else -> obj("games" to JSONArray().put(row()))
+                1 -> obj("game" to JSONObject.NULL)
+                2 -> obj("game" to row().put("checked",JSONObject.NULL))
+                3 -> obj("game" to row().put("game","many"))
+                4 -> obj("game" to row().put("badges",JSONObject.NULL))
+                else -> obj("game" to row())
             }
-        },{true},listOf(0,0)) {states+=ModeLedger.status(it)}
+        },{true},listOf(0,0,0,0)) {states+=ModeLedger.status(it)}
         assertEquals(listOf(ModeLedger.Status.COUNTING_BADGES,ModeLedger.Status.DONE),states)
         var active=true
-        ModeLedger.follow(key,{active=false;obj("games" to JSONArray().put(row()))},{active},listOf(0)) {
+        ModeLedger.follow(key,{active=false;obj("game" to row())},{active},listOf(0)) {
             fail("Stale response after sign-out")
         }
     }
@@ -100,7 +99,7 @@ class ModeLedgerTest {
                         obj("ok" to true,"id" to id)
                     }
                     "/versions.json" -> settings
-                    "/api/account/games?variant=speed" -> obj("games" to JSONArray().put(row()))
+                    "/api/account/games/match" -> obj("game" to row())
                     "/api/account/badges?variant=any" -> book()
                     else -> obj()
                 }
@@ -162,7 +161,7 @@ class ModeLedgerTest {
                     assertEquals(listOf(id,id),saved.items("games").map {it.str("modeGameId")})
                     val guests=Checkpoints(root,"history-SPEED-"+"".encodeToByteArray().sha()).read()
                     assertTrue(guests.items("games").isEmpty())
-                    assertTrue(calls.contains("/api/account/games?variant=speed"))
+                    assertTrue(calls.contains("/api/account/games/match"))
                 }
             }
         } finally {server.shutdown();root.deleteRecursively()}

@@ -39,13 +39,10 @@ class PitchDraft(scene:String) {
     var offers by mutableStateOf(emptyList<String>())
     var busy by mutableStateOf(false)
 }
-/** NEW PITCH. A first host is given the lesson before the card, as on the web. */
+/** NEW PITCH. */
 fun Game.newPitch() {
-    fun card() {
-        draft=PitchDraft(backyard.scene)
-        push(Page.MAKE)
-    }
-    if(localGames?.needsLesson==true && onlineRefusal()==null)beforeHosting(create=::card) else card()
+    draft=PitchDraft(backyard.scene)
+    push(Page.MAKE)
 }
 
 private const val BAD_PIN="A PIN is four numbers. Or turn it off."

@@ -316,20 +316,7 @@ class BaseballPitchTest {
                     a.pick(HomeMode.BASEBALL)
                     // At 1120x760, click Home's Play a friend: the pitch is made at once.
                     picture(a,"solo-and-friend",listOf(Offset(900f,620f)))
-                    assertEquals(Page.BOARD,a.page)
-                    assertTrue(a.session.guided && a.session.lesson)
-                    assertNull(a.pitch)
-                    assertTrue(posts.isEmpty())
-                    picture(a,"teach-host")
-                    val start=System.nanoTime()*1e-9-3.0
-                    a.pressed(start);a.pressed(start+2.5);a.pressed(start+3.7)
-                    until("guided") {!a.session.busy}
-                    picture(a,"teach-live")
-                    assertTrue(a.session.lesson && !a.session.guided)
-                    assertTrue(posts.isEmpty())
-                    a.pressed(12.0);a.pressed(13.924);a.pressed(14.524)
-                    until("live") {!a.session.busy}
-                    picture(a,"teach-end")
+                    // (no lesson on the way to a pitch, on a device that has never thrown either)
                     until("connecting") {a.page==Page.LOBBY}
                     // Keep the same composition from Connecting through the
                     // invitation. A fresh scene would hide stale lobby controls.
