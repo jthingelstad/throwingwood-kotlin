@@ -97,6 +97,22 @@ class PitchesTest {
         assertEquals("ccccdddd",g.pitch?.code)
     }
 
+    /** A house has no record at the api: somebody watching there still comes back to play, and to watch. */
+    @Test fun aHousePitchIsJoinedByItsWatcher()=local {g->
+        val code="hhhhkkkk"
+        g.join(code,true)
+        until { g.pitch?.observer==true }
+        val watched=g.pitch!!
+        g.joinToPlay(watched)
+        until { g.pitch!==watched && !g.busy }
+        assertEquals(code to false,g.pitch!!.let {it.code to it.observer})
+        val seated=g.pitch!!
+        g.justWatch(seated)
+        until { g.pitch!==seated && !g.busy }
+        assertEquals(code to true,g.pitch!!.let {it.code to it.observer})
+        assertEquals("",g.error)
+    }
+
     /** A code typed in whole is offered as a pitch; a name that could be one is searched for. */
     @Test fun aWholeCodeIsReadAsItIsTyped() {
         assertEquals("k7q2xbm49hft",madeCode("K7Q2 XBM4 9HFT"))

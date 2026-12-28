@@ -243,7 +243,7 @@ internal class Finding {
 @Composable private fun SpelledCode(g:Game) {
     val tx=LocalPhrases.current
     var code by remember {mutableStateOf("")}
-    fun go(watch:Boolean) {g.over=null;g.runTask {g.openInvitation(code,watch)}}
+    fun go(watch:Boolean) {g.over=null;g.runTask {if(!g.openCode(code,watch))g.pitchCard(code)}}
     Strong(code.uppercase().ifEmpty {tx("Enter a pitch code")})
     for(row in "23456789abcdefghjkmnpqrstuvwxyz".chunked(8))Line {
         for(key in row)Act("$key","letter-$key",Modifier.weight(1f),enabled=!g.busy) {if(code.length<24)code+=key}
