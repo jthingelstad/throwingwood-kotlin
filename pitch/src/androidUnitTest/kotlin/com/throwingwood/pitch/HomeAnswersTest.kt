@@ -40,6 +40,18 @@ class HomeAnswersTest {
         home.forget();read(HomeAnswers.CHIPS);assertEquals(3,asked.size)
         who="alex";read(HomeAnswers.CHIPS);assertEquals(4,asked.size)
     }
+    @Test fun aSavedLanguageIsInTheKeptAccountAtOnce() {
+        val account={read(HomeAnswers.ACCOUNT).getJSONObject("account")}
+        answer={home().apply {getJSONObject("account").put("language","sv").put("name","Kim")}}
+        assertEquals("sv",account().getString("language"))
+        runBlocking {home.language(JSONObject().put("id","a1").put("language","de").put("deviceLanguage","en"))}
+        assertEquals("de",account().getString("language"));assertEquals("Kim",account().getString("name"))
+        runBlocking {home.language(JSONObject().put("id","a1").put("language",JSONObject.NULL))}
+        assertEquals(true,account().isNull("language"))
+        runBlocking {home.language(JSONObject().put("id","b2").put("language","da"))}
+        assertEquals(true,account().isNull("language"))
+        assertEquals(listOf(HomeAnswers.HOME),asked)
+    }
     @Test fun aPartTheApiCouldNotReadIsAskedForByItself() {
         answer={home().put("chips",JSONObject.NULL)}
         assertEquals(HomeAnswers.CHIPS,read(HomeAnswers.CHIPS).getString("own"))
