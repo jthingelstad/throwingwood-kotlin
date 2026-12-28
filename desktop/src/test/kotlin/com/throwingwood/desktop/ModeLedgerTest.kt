@@ -32,6 +32,13 @@ class ModeLedgerTest {
     private fun row()=obj("id" to id,"variant" to "speed","over" to true,"chips" to 3,"checked" to true,
         "badges" to JSONArray().put(obj("id" to "onYourMarks","level" to "beginner")))
 
+    /** A Kubb pitch from the list has no invitation: a mode played on it pays whoever is signed in. */
+    @Test fun aPitchFromTheListPaysToo() {
+        assertTrue(payable(null,"me"))
+        assertTrue(payable(ModePitch("me",KubbMode.POWER),"me"))
+        assertFalse(payable(ModePitch("somebody",KubbMode.POWER),"me"),"brought here by another account")
+    }
+
     @Test fun privateGroupsAndNewLevels() {
         val list=book()
         val all=list.items("badges")

@@ -26,6 +26,10 @@ import org.json.JSONObject
 /** Signed in with no signal is not a guest: the account is only still to be heard. */
 fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn && pitch?.observer!=true
 
+/** Whether a mode's game on a pitch is this account's to be paid for: not one that another account came to
+ *  by invitation. A pitch from the list was joined with none, and any game may be played on it. */
+fun payable(invite:ModePitch?,owner:String)=invite==null || invite.account==owner
+
 /** Mode results are checked after play. A POST /game acknowledgment only
  * identifies the row to ask for; it is never itself a chip or badge grant. */
 @Composable internal fun ModePayment(g:Game,card:Skin=LocalSkin.current,told:(JSONObject)->Unit={}) {
@@ -39,7 +43,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
     val tx=LocalPhrases.current
     val uuid=s.track.str("uuid")
     val lookup=when {
-        room!=null && room.invite?.account==owner && room.mode==mode && room.playingSide!=null &&
+        room!=null && payable(room.invite,owner) && room.mode==mode && room.playingSide!=null &&
             room.n>0 && !room.elsewhere && s.mode==Session.Mode.ONLINE ->
             ModeLedger.Key(mode,code=room.code,n=room.n)
         room==null && s.mode==Session.Mode.BACKYARD && uuid.isNotBlank() && s.track.str("owner")==owner -> {
