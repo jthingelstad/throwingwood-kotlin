@@ -9,13 +9,13 @@ class AccountWordsTest {
     private fun words(status: Int, vararg fields: Pair<String, Any?>) = AccountWords.of(Refusal(status, obj(*fields)))
 
     @Test fun `a wrong code is said as the web says it`() {
-        assertEquals("That code is not right. Check the mail and try again.",
+        assertEquals("That code isn't right. Check the mail and try again.",
             words(400, "error" to "bad-code", "message" to "That code is not right."))
         assertEquals("Too many tries. Wait a few minutes and try again.", words(429, "error" to "slow-down"))
     }
 
     @Test fun `a refused name keeps the names offered in its place`() {
-        assertEquals("That name cannot be used. Shuffle for another. Brisk Alder, Kind Oak",
+        assertEquals("That name can't be used. Shuffle for another. Brisk Alder, Kind Oak",
             words(400, "error" to "bad-name", "suggestions" to JSONArray(listOf("Brisk Alder", "Kind Oak"))))
     }
 

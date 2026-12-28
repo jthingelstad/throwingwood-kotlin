@@ -55,7 +55,7 @@ card is asked for and what a card says of modes is not read; only a paused mode 
 watch").
 
 **A game in lanes** (server 74, 2026-12-25): Kubb 99, Speed Kubb's second game, for one to
-eight people on one pitch (section 4e "A game in lanes", 5b "Away in a race").
+twelve people on one pitch (section 4e "A game in lanes", 5b "Away in a race").
 
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
@@ -215,7 +215,7 @@ Four rules close the other attacks of the security review:
 3. The host may `kick` a member (section 5 `kick`), which closes it and refuses it for
    the pitch's life.
 4. An observer who is not yet a member watches only while a player is connected, but for the
-   display that opens its own Quick Pitch ("Who may watch", below).
+   display that keeps to a pitch ("Who may watch", below).
 
 ### Who may watch
 
@@ -228,10 +228,12 @@ counts a connection to a pitch with no player connected against the new-pitches 
 (section 9), as it counts one to a code nobody has used, so the 429 there tells them apart
 no better.
 
-**The display that made the pitch** (server 71). An Apple TV asks the api for a Quick Pitch,
-Kubb's or a mode's, and shows its code before anybody plays. Its join is an observer's at
-revision 3 with `create: true` (and the `variant` of a mode's), and it is taken while nobody
-has opened the pitch: it opens it, as a player's join does. Then:
+**A display that keeps to a pitch** (server 71 for a Quick Pitch it made, any pitch the api
+made since server 81). An Apple TV shows one pitch and its code before anybody plays: one
+made for it, or one people play on, like the pitch at a cabin. Its join is an observer's at
+revision 3 with `create: true` (and the `variant` of a mode's, or `any`), and it is taken
+with no player on. A PIN is asked as of anybody. At a pitch nobody has opened it opens it, as
+a player's join does. Then:
 
 - `joined` has `host: null`, `doc: null` and `v: 0`: the pitch has no host and no lobby until
   the first player joins. That player is the host, and the others get the lobby made from the
@@ -239,9 +241,9 @@ has opened the pitch: it opens it, as a player's join does. Then:
   display's join, with `host: null`.
 - The display is a member as any observer: with its key it comes back whoever is on. The pitch
   ends 24 hours after the last one on it leaves, the display too (section 4d).
-- `create` says it once. At a Quick Pitch somebody has opened, at a lasting pitch (its owner's
-  to open), at a code the api did not make and from revision 2 an observer is answered as above,
-  `no-pitch`, whatever its `create`.
+- At a house pitch, at a code the api did not make and from revision 2 an observer is answered
+  as above, `no-pitch`, whatever its `create`. A pitch that has faded answers `faded`.
+- Followers hear of players who come, never of a display.
 
 It tells a probe no more than a player's join does, which has always opened such a pitch.
 
@@ -507,7 +509,7 @@ null`), written when the document is not one already: on the first use, or once 
   to another level (Kid included), or makes the pitch invite only is refused
   `{ "t": "error", "code": "house", "re", "id" }`, and nothing is written. Every client
   takes an error to a lobby write as a write that did not land (the 2.0 iPhone's update
-  throws, the web says "The pitch did not take that. Try again."). A side, the scene, a
+  throws, the web says "That didn't work. Try again."). A side, the scene, a
   computer seat at the house's level and everything else are written as on any pitch.
   People first: a person takes a side, and the computer plays a side nobody has taken;
   a client from 2.1 may add seats at the level to even the teams at START (each seat's
@@ -760,19 +762,21 @@ client may meet one while the services are being published.
   the mode's games, the document starts with that `game`, and it is the pitch's for good
   (server 74): a write that names another, or drops it, is refused `fixed`. No `game` is the
   mode's first. Another game is another pitch (`move`).
-- **A game in lanes** (server 74; `lanes` in `variants.ts`): Speed Kubb's `many`, Kubb 99.
-  Each player has a lane, `A` to `H`, and there is no side.
+- **A game in lanes** (server 74; `lanes` in `variants.ts`): Speed Kubb's `many`, Kubb 99, and
+  since server 76 its `kingrace`, King Race. Each player has a lane, `A` to `L` (`A` to `H`
+  before server 76), and there is no side.
   - A join, to play or to watch, needs `me.features` to name the game on a pitch,
-    `variant:speed:<rev>:many:pitch` (the engine's `pitch.memberFeatures`, 4.1.4), else it is
-    refused `update` with `why: "variant"` and a `message` to show. A `start` asks the same of
+    `variant:speed:<rev>:many:pitch` (the engine's `pitch.memberFeatures`, 4.1.4; from 4.3 also
+    `…:pitch:12`, the lanes it can play), else it is refused `update` with `why: "variant"` and
+    a `message` to show. King Race asks nothing at a join: apps before 4.3 play it one against one. A `start` asks the same of
     everybody in it, as of every feature.
-  - The lobby document has `teams.A` and `teams.B` as ever, up to four on each: whoever comes
+  - The lobby document has `teams.A` and `teams.B` as ever, up to six on each: whoever comes
     goes on the one with fewer, A when level. The lanes are A1, B1, A2, B2 and so on. No
     computer is in the document; `variantOptions.level` is how well they play.
-  - `match.players` has a key for each lane, `A` to `H`, one player in each, the computers'
+  - `match.players` has a key for each lane, `A` to `L`, one player in each, the computers'
     marked `cpu: true`. So have the match's `accounts` and `seatIds` in the pushes, and a kept
     emote's `by` is a lane. The winner in a snapshot is any lane.
-  - It is a race of lanes (section 5b). The match budget there is for eight.
+  - It is a race of lanes (section 5b). The match budget there is for twelve.
 - **A scene belongs to one mode** (server 51). The document's `settings.scene` is the
   record's, one of the mode's own (its first when the record named none), and a write that
   moves it is refused `fixed`. A mode's scene is refused `fixed` the same way on every pitch
@@ -809,7 +813,8 @@ client may meet one while the services are being published.
   started. An observer's join takes no seat. From server 70 the same holds with no match
   running: a join whose card is the account of a player member with a side in the lobby
   document is that member, unless the joining id has a side itself. (Before it the old
-  device's id stayed on its side, and the arriving one took the other.)
+  device's id stayed on its side, and the arriving one took the other.) From server 82 both
+  hold on a pitch of Kubb too, for a join with `variant: "any"` (section 4f).
 - **Two may act at once.** In a race both players commit as they throw, so an `act` whose
   `seq` was just taken is refused `seq` as anywhere, several a minute, and is sent again
   unchanged on the `head` it was told. A refusal spends nothing of the pitch's budget
@@ -836,10 +841,38 @@ client may meet one while the services are being published.
   that side's accounts has been off the pitch for a minute (`turnAwayMs`) since the turn came
   to it, one `turn` push goes to the api, which tells them ("Your turn" in API.md). There is
   one a turn, none once somebody of the side has acted in it, and none for a side of guests.
-- **Never listed, never followed.** Its record is Invite only, it is on no open list
-  whatever its document says, and it sends no `lobby` push.
+- **On no open list.** GET /open never has it, whatever its document says. GET /live does,
+  with `variant` and `game` (server 77), and people coming to its lobby are a `lobby` push as
+  on Kubb's; before 77 neither was so.
 - **Its pushes say it.** The `body` of each has `variant`, so the api keeps its matches
   apart from Kubb's (section 10 "Pushes").
+
+## 4f. A pitch plays any mode (server 77)
+
+A pitch is where people play. The mode is what they play there and the settings are how, so a
+group stays on one pitch all night and its host changes the game between matches.
+
+- **Joining.** A client that plays every mode joins with `variant: "any"` in place of a mode's
+  id, on any pitch, Kubb's too. It is never refused `variant` with `why: "other"`, and the
+  others see it as `any: true` on its member (revision 3). It takes what is played from the
+  lobby document, never from the link or the record. A client that names one mode, or none,
+  joins as in section 4e while that is what is played.
+- **Picking.** The host's `set` changes the document's `variant`, `game` and
+  `settings.scene`: the engine's `pitch.setGame` (4.3.0) writes it, with everyone kept in
+  their seats. No `variant` is Kubb. It is an ordinary lobby write, so everyone gets the
+  `doc`. It is taken from the host, whose join said `any`, and only while no match runs.
+  - Anyone else, or during a match: `fixed`. An unknown or paused mode: `variant`, `why:
+"account"`. A game or a scene the mode has not: `bad-message`.
+  - From the first pick on, the lobby document says what is played here and the api's record
+    follows it. Until then the record does (section 4e). The name, tag, PIN and who may come
+    in are the record's always.
+- **Who has not the game.** When the mode or the game changes, a member whose join did not say
+  `any` is sent `error update`, `rev: 3`, `why: "variant"`, and taken off. They come back with
+  the same id and key once updated, or when the pitch plays what their app has. A new scene of
+  the same game takes nobody off.
+- **The api is told**: a `game` push (section 10), so that the pitch's card and the lists say
+  what is played. Deploy an api that takes it first.
+- `move` (section 5) stays for apps from before; a client that joins with `any` never needs it.
 
 ## 5. Client to pitch
 
@@ -968,7 +1001,7 @@ the host may write: another player's `set` is answered `error not-host` (`re: "s
 a document that seats anyone else is answered `error playing` (server 65). At any time, a write from a
 player who is not host that changes a game option is refused the same way (section 4d),
 and a write that changes a 3.0 pitch's scene or name is refused `fixed`. Every client already takes it
-so: the web's write fails and says "The pitch did not take that. Try again." (since
+so: the web's write fails and says "That didn't work. Try again." (since
 revision 2's web, "Only the host changes the pitch during a match."), the iPhone app's
 `update` throws. Between matches every player writes, as before. No honest client writes
 the lobby mid-match from another seat (the web and the iPhone app write their own seat
@@ -1001,7 +1034,7 @@ and each player's) holds a name that fails the names check is refused `bad-name`
 (`names.check`, and `restore` with `names: "check"`), and do not show a match whose
 snapshot holds one that fails. A start past the pitch's budget of matches (section 9) is
 answered `error rate` (`re: "start"`, its `id`) and starts nothing: the web stays in the
-lobby, the iPhone app says "The pitch did not take that. Try again.". While a match runs and
+lobby, the iPhone app says "That didn't work. Try again.". While a match runs and
 the document still says `started`, a `start` is answered `error playing` the same way (server
 58): the host goes back to the lobby first, with a `set`, as every client does. A start of a Kid
 match is taken like any other ("Kid matches" below).
@@ -1035,7 +1068,7 @@ such a pitch and plays it on 1.13 as ever, and offers no Kid itself (docs/MULTIP
 - `id`: the action's own id, unique within the match. Resend freely after a drop.
 - `n`, `seq`: the match and its next sequence (the head's plus one).
 - `a`: the action, a JSON object (at most 4 KB). `h`: the hash after it (a string of at
-  most 128 characters, or a number). `snap`: the snapshot after it (at most 64 KB),
+  most 128 characters, or a number). `snap`: the snapshot after it (at most 128 KB),
   kept as the head and never relayed. Engine 1.9 can use its compact score sheet
   in a snapshot sent here. It expands to the same canonical state on the match's
   engine. The snapshot and message size limits apply to the bytes sent.
@@ -1683,6 +1716,80 @@ leaves the api its `start` alone.
 - **Making one's own lane first** when a page is given the whole race, so a player who
   reloads can throw before the other lanes are made.
 
+## 5c. A match the server plays (server 75)
+
+A match whose `start` names engine 4.2 or later in `meta.engine`, when the server carries that
+major.minor, is played by the server (docs/SERVER-GAMES.md). Its `ok`, the relayed `start` and the
+`match` of every `joined` and `state` say `served: true`. Any other match is relayed by sections 5
+and 5b. It is fixed at the `start`.
+
+**start.** As in section 5. `snap` must be what the engine makes of a match's options, or it is
+`error bad-message`. A race still names its `lanes` (section 5b).
+
+**act.** `{ t, id, n, seq, a, c? }`, with no `seq` in a race. `h`, `snap`, `over`, `lane` and `k` are
+not read. An `id` may not begin with `srv-`.
+
+- `ok` has `s, ts, seq, h`. In a race it has `seq, lane, k`, and its sender also gets the
+  `act` everyone gets.
+- `act`, to everyone else: `m, s, ts, id, n, seq, a, h`, and `srv: true` when the server did it
+  itself (a computer's throw). In a race every `act` goes to everyone, in the order of `seq`, with
+  `lane, k, a` and what the engine's `take` asks for: `state` (the lane after it) and, when there is
+  any, `last`, `landing`, `nextAt`, `events`. An app plays no other lane.
+- `refused` as in section 5, with these `why` besides:
+
+| `why`      | What it means                                            | What to do                                                         |
+| ---------- | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `computer` | it is a computer's turn, and the server throws for it    | drop it                                                            |
+| `dial`     | a throw no hand on the dial could make; `because` is why | as `engine`                                                        |
+| `engine`   | the engine did not take it; `because` is its own words   | turns: `resync`. A race: take the `lane` and `state` it comes with |
+
+A `seq` out of turn is refused `seq`, except for a resignation and a baton to go, which are nobody
+else's to come before. So while one of its own is on its way an app
+does not compare `h`: the server's game has not got it yet.
+
+In a race a resignation sent in the count before GO is taken as of GO (server 77). Anything else
+sent before GO is refused.
+
+**Only bots left (server 79).** In Kubb 99, once every person is out and two bots or more play on,
+nobody waits for them: 3 s after the last person went out the server plays the bots' rest ahead of
+its time, up to 16 `act`s every quarter of a second, to the end. They are the actions the race would
+have had, with their own `a.t`, so `a.t` and `nextAt` run ahead of the race's clock while `ts` does
+not. King Race keeps its clock.
+
+**The throw to go, both at once (server 76).** A match whose options have `togo` and `togoTogether`
+(engine 4.3) opens with one count for both sides, and nothing is sealed. The server says when, and
+holds each baton until every side's is in:
+
+- `togo` (to everyone, stamped): `{ round, at, held }`. `at` is when both swings start on the pitch's
+  clock, 3 seconds of count before it, or null while someone is awaited; `held` is the sides whose
+  baton is in. It comes when any of it changes. The `match` of `joined` and `state` has the same as
+  `togo` while the throw to go is on.
+- The count starts once each side has a player here, and stops if one leaves before `at`. After
+  `laneAwayMs` (30 s) it goes on without them. The first count leaves 2 s to see what it is; a later
+  round's comes after the last throws have been seen.
+- An app starts its thrower's swing at `at` by itself. The baton is an `act` of type `togo` as any
+  other. While the other side's is not in, its `ok` is `{ id, n, held: true }` with no `seq` or `h`,
+  and nobody is told more than `held`. Once all are in, every one of them comes as an `act` with
+  its own `seq` and `h` to everyone, **the players who sent them too**, unless a sender's own was the
+  last in: it gets its `ok` with `seq` and `h`, after the others' `act`.
+- A swing let go by is `{ type: "togoMiss", side, round }`, sent as the baton would be. `8 s` after
+  `at` the server sends it for a side that sent nothing (`srv: true`). A miss loses to a baton that
+  left the king standing. When neither side threw, both go again, and after the third round side A
+  goes first.
+- `head`, `snap` and `seq` say nothing of a held baton. An app that comes back while its own is held
+  sees its side in `held` and waits.
+- A resignation that waits for its side's turn (sent without `now`) comes out at once, before any held
+  baton, and the count goes on. One that ends the match brings the held batons out before it.
+
+**What no app sends.** A computer's throw, the close of a race, a landing, a `leave` for someone
+who has gone: the server does each, on its own clock. `end` ends nothing here but by the
+rule for a player who has left (section 4a). The host throws for another only while a side has nobody here.
+
+**joined and state.** `match` has the server's own `snap` and `h` at `seq`. A race is always sent
+whole: a missed `act` is not sent again.
+
+**Kept and pushed.** Of a race only the last `act` is pushed; the `keep` has its whole log.
+
 ## 6. Pitch to client
 
 | `t`       | To                                          | Fields                                                                                                |
@@ -1696,6 +1803,7 @@ leaves the api its `start` alone.
 | `start`   | everyone but the host                       | `m, v, by, doc, n, h, snap, meta, s, ts`                                                              |
 | `act`     | everyone but the actor                      | `m, s, ts, id, n, seq, a, h, over?`                                                                   |
 | `end`     | everyone but the sender                     | `m, n, seq, h, s, ts` (a race of lanes: section 5b)                                                   |
+| `togo`    | everyone                                    | `n, round, at, held, s, ts` (section 5c "The throw to go, both at once")                              |
 | `cast`    | other players; observers thinned            | `m, s, ts, d`                                                                                         |
 | `ok`      | the writer                                  | `re: "set"`: `id, v, s, ts`. `re: "start"`: `id, v, n, s, ts`. `re: "act"`: `id, n, seq, s, ts, dup?` |
 | `no`      | the writer                                  | `re, id, v, by, sid, doc`: the current document                                                       |
@@ -1910,7 +2018,7 @@ many):
 - `acts` are the match's actions in order, each `{ seq, id, m, a, h, ts, over? }`: `m`
   the member that sent it, as relayed (`rebuild`'s `from`).
 - Paged, not compressed: each page is at most `logPageBytes` (96 KB) of JSON (a start
-  holds at most a 64 KB snapshot and 16 KB of `meta`, an action at most 4 KB), so no frame
+  holds at most a 128 KB snapshot and 16 KB of `meta`, an action at most 4 KB), so no frame
   comes near the iPhone's 256 KB `maximumMessageSize` and a full `joined`'s size is what
   it was. A real match's log (40 to 80 actions) is one page; the cap of 3000 actions of
   4 KB would be about 130.
@@ -1941,7 +2049,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | players / observers                      | 16 / 20 (option)                                                                                          |
 | one message                              | 128 KB (UTF-8)                                                                                            |
 | lobby document                           | 64 KB as JSON                                                                                             |
-| snapshot                                 | 64 KB                                                                                                     |
+| snapshot                                 | 128 KB                                                                                                    |
 | action                                   | 4 KB as JSON                                                                                              |
 | `meta`                                   | 16 KB as JSON                                                                                             |
 | `me`                                     | 512 B as JSON                                                                                             |
@@ -2101,6 +2209,7 @@ is `[id, key]` of members who left or gave up their place.
 | `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts, by? }], accounts?, watched?, host?, series?, seats?, beta?, emotes?, tally?, apps?, watching?, watchers? }` | the action with `over`                                               |
 | `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                                                           | the pitch is made                                                    |
 | `tally` | `{ pitch, tally }`                                                                                                                                                | the tally is due (section 5 "emote")                                 |
+| `game`  | `{ pitch, pick: { variant, game, scene }, at }` (each null when there is none; the key is `game:<at>`)                                                            | the host picks what is played here (section 4f, server 77)           |
 | `turn`  | `{ pitch, n, seq, head, side, accounts }` (`seq`: the action the turn came with; `head`: the last there is)                                                       | a mode's match waits on a player who is away (server 52, section 4e) |
 
 Every `body` of a game mode's pitch also has `variant` (server 50, section 4e). It is
@@ -2166,7 +2275,8 @@ JSON) a day, each a bucket that fills over 24 hours and is kept in the `pitch` r
 `budget`. Past either a `start` or an `act` is played, stored and relayed as ever, but
 not pushed: its record is not kept, and the pitch logs `push-capped` (the first and every
 hundredth). The `act` with `over` and the `keep` always go, and take nothing from the
-budget: there is one of each a match, and matches have their own budget (section 9).
+budget: there is one of each a match, and matches have their own budget (section 9). So does
+`game`, what a host picked: lobby writes have a budget too, and only the last pick waits.
 A real match is at most a few hundred actions of about 5 to 20 KB; a pitch played all
 evening some thousands. The api has a day's cap of its own over every pitch together
 (backend/api/API.md "The day's caps"): past it a push is answered
@@ -2176,13 +2286,13 @@ replay, built by the pitch from its own log (no client uploads it): `{ ...meta, 
 is the engine's replay when `meta` carries the match's `setup` and `engine`. It has no
 member ids. `accounts` (revision 3, section 3b) is each seat's account, signed with the
 push like everything in it; the api keeps it beside the match and never serves it. A `keep` whose replay, measured as the receiver measures it (`replayBytes`:
-ASCII JSON), is over `keepBytes` (256 KB, the receiver's own limit) is not pushed: the
+ASCII JSON), is over `keepBytes` (640 KB, the receiver's own limit) is not pushed: the
 receiver would not keep it. The pitch logs `keep-too-long` instead.
 
 The outbox holds at most `outboxMax` (500) pushes and `outboxBytes` (8 MB) in memory and
 in storage. Past either, the oldest `act` pushes go first (never a match's last, whose snapshot is the kept
 replay's final half), then the oldest of the rest,
-never the push just made (logged `outbox-full`): a receiver down for hours costs the
+never the push just made nor the host's last pick (`game`; logged `outbox-full`): a receiver down for hours costs the
 record of some actions, never the pitch.
 
 `open` is sent once, by the join that makes the pitch (a fresh object, or a code wiped
@@ -2259,7 +2369,9 @@ other than 401, 408 and 429 is a refusal for good: the push is given up at once 
 `push-dropped`). Anything else (401, which a secret rotation can cause, 408, 429, a 5xx),
 a network error or no answer within 10 s is retried: after 1 s, then doubling to at most
 5 minutes, each wait up to 20% shorter at random, 40 tries in all (`PUSH_TRIES_MAX`:
-about 2 hours 45 minutes), then given up. A push given up leaves the outbox (the
+about 2 hours 45 minutes), then given up. A `game` push alone is not: nothing says the host's
+pick again, so past those tries it is tried once an hour until it is taken, refused for good
+or replaced by the next pick. A push given up leaves the outbox (the
 `dropped` event), so it no longer holds off the idle wipe. A retry is woken by the
 object's alarm, so a sleeping pitch still retries; pending pushes are kept in its SQLite
 outbox and survive restarts and deploys. With no `PUSH_URL` or `PUSH_SECRET` set the

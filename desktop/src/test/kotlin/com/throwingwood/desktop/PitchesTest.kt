@@ -25,7 +25,7 @@ class PitchesTest {
     private fun pitch(code:String,name:String)=obj("code" to code,"name" to name,"scene" to "day","players" to 1,"games" to 3)
     private val site=object:Dispatcher() {
         override fun dispatch(request:RecordedRequest):MockResponse {
-            val path=request.path.orEmpty().removePrefix("/api/")
+            val path=request.path.orEmpty().removePrefix("/api/").replace("&variant=any","")
             asked+=path
             val data=when {
                 path.startsWith("pitches/list?filter=all&q=&level=beginner&cursor=two") -> obj("pitches" to JSONArray(listOf(pitch("bbbbcccc","Second"),pitch("ccccdddd","Third"))))

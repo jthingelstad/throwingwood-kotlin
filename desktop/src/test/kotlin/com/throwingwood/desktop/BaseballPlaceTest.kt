@@ -26,7 +26,7 @@ import kotlin.test.*
  *  then red and first in the order (engine 4.1.3). The two positions are the web's own fixture. */
 @OptIn(ExperimentalComposeUiApi::class)
 class BaseballPlaceTest {
-    private val fixture=JSONObject(javaClass.getResource("/baseball-place-4.1.json")!!.readText())
+    private val fixture=JSONObject(javaClass.getResource("/baseball-place-4.3.json")!!.readText())
 
     private fun spans(vararg s:Pair<Double,Double>)=s.map {(a,b)->obj("x0" to a,"y0" to 0.0,"x1" to b,"y1" to 0.0)}
 

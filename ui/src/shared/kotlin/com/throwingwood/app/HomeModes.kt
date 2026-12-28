@@ -35,9 +35,9 @@ enum class HomeMode(val games:List<KubbMode>,val title:String,val line:String,va
     BASEBALL(listOf(KubbMode.BASEBALL),"Baseball Kubb","Innings and runs","Six to nine innings. Every base kubb is a run.",
         0xffd8753e,"Ballpark",go="PLAY BALL",hello="Play ball!"),
     POWER(listOf(KubbMode.POWER),"Power Kubb","Earn power, spend it",
-        "Every kubb you topple earns power. Spend it on a move for your next baton.",0xff75424d,"The Forge","Kubb with power"),
+        "Earn power. Spend it on moves.",0xff75424d,"The Forge","Kubb with power"),
     SPEED(listOf(KubbMode.SPEED,KubbMode.MANY),"Speed Kubb","Race to the king",
-        "Race the other player down your own pitch: five kubbs, then the king.",0xfff1c785,"Speedway","King Race or Kubb 99");
+        "A race to the king.",0xfff1c785,"Speedway","King Race or Kubb 99");
     val id=name.lowercase()
     companion object {
         fun of(mode:KubbMode)=entries.first {mode in it.games}
@@ -64,10 +64,10 @@ fun Game.homeModes():List<Pair<HomeMode,Offer>> {
 /** The mode Home shows: the picked one while it is offered, else Kubb. */
 val Game.homeMode get()=localGames?.home?.takeIf {at-> homeModes().any {it.first==at}} ?: HomeMode.KUBB
 internal fun Game.offer(mode:HomeMode)=homeModes().firstOrNull {it.first==mode}?.second ?: Offer.OPEN
-/** The mode whose own Games stand in Pitches' place, or null in Kubb and for a locked one. */
+/** The mode Home shows, whose own games Your games opens, or null in Kubb and for a locked one. */
 val Game.modeWithGames get()=homeMode.takeIf {it!=HomeMode.KUBB && offer(it)!=Offer.LOCKED}
 /** [mode]'s own Games, from its lobby and from a finished game, whatever Home showed before. */
-internal fun Game.modeGames(mode:HomeMode) { home();pick(mode);if(modeWithGames!=null)tab(Page.MODE_GAMES) }
+internal fun Game.modeGames(mode:HomeMode) { home();pick(mode);if(modeWithGames!=null) {tab(Page.PITCHES);push(Page.MODE_GAMES)} }
 internal fun Game.matchGames()=modeGames(HomeMode.of(session.gameMode))
 /** Home in [mode]; one the player may open is there again the next time. */
 fun Game.pick(mode:HomeMode) { localGames?.show(mode,keep=offer(mode)!=Offer.LOCKED) }
@@ -89,7 +89,7 @@ fun Game.playHome(mode:HomeMode) {
     when {
         offer(mode)!=Offer.RESUME -> { games.selection=kept ?: mode.games.first();push(Page.BASEBALL) }
         kept!=null -> startMode(kept,true)
-        last!=null -> runTask { openInvitation(last.second,requireMode=last.first) }
+        last!=null -> runTask { openInvitation(last.second) }
     }
 }
 
@@ -407,11 +407,11 @@ private enum class TileIcon(vararg val paths:String) {
     val offer=g.offer(mode)
     val tiles=buildList<Triple<TileIcon,Pair<String,String>,()->Unit>> {
         if(mode==HomeMode.KUBB) {
-            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.newPitch()})
+            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.playFriend()})
             add(Triple(TileIcon.PRACTICE,"Practice" to "Throw at the King alone") {g.practice()})
             add(Triple(TileIcon.WATCH,"Watch bots" to "Sit back and watch a match") {g.watchBots()})
         } else if(offer==Offer.OPEN) {
-            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.modeFriend(mode)})
+            if(g.friends)add(Triple(TileIcon.FRIEND,"Play a friend" to "Make a pitch, send the link") {g.playFriend()})
             add(Triple(TileIcon.HOW,"How it plays" to "What changes from Kubb") {g.push(Page.HOW)})
         }
     }
@@ -471,8 +471,6 @@ private enum class TileIcon(vararg val paths:String) {
                 Arrangement.spacedBy(10.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
                 Text(tx("Choose a mode"),Modifier.semantics {heading()},fontFamily=Head,fontSize=(if(wide)52 else 36).sp,
                     lineHeight=(if(wide)54 else 38).sp,textAlign=TextAlign.Center,color=Ink)
-                Text(tx("The same wood and the same throw, with different rules."),Modifier.padding(bottom=14.dp),
-                    fontFamily=Body,fontSize=15.sp,lineHeight=20.sp,textAlign=TextAlign.Center,color=Muted)
                 val one:@Composable (Pair<HomeMode,Offer>,Modifier)->Unit={(mode,offer),mod->
                     ModeChoice(g,mode,offer,mode==now,wide,if(wide)min(40f,screen.width.value*.034f).roundToInt() else 27,mod)
                 }
@@ -580,10 +578,10 @@ private enum class TileIcon(vararg val paths:String) {
     fun start(which:KubbMode) { games.selection=which;games.bot=games.level(which);g.startMode(which) }
     Text((mode.title+if(g.beta(mode))" · "+tx("Preview") else "").uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,letterSpacing=.08.em,color=Muted)
     val own=old!=null && old.first==KubbMode.BASEBALL && old.second<old.first.revision
-    Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game cannot go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
+    Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game can't go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
     when {
         old!=null -> {
-            Copy(if(own)tx("A field kubb left standing is now placed on the baseline by hand, by the side that defended. The game you had going began under the old rules, so it cannot go on. A new one is a tap away.")
+            Copy(if(own)tx("A field kubb left standing is now placed on the baseline by hand, by the side that defended. The game you had going began under the old rules, so it can't go on. A new one is a tap away.")
                 else tx("{0} has changed since you started it. Start a new one to play by the rules as they are now.",g.title(old.first)))
             if(mode.games.any(g::mayStart))Act(tx("NEW GAME"),"new-game",color=Gold) {fresh=true}
         }

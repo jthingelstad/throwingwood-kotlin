@@ -49,7 +49,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             val id=local?.str("modeGameId").orEmpty()
             if(!ModeLedger.gameId.matches(id)) {
                 when {
-                    local?.optBoolean("refused")==true -> Copy(tx("This game could not be counted."))
+                    local?.optBoolean("refused")==true -> Copy(tx("This game couldn't be counted."))
                     g.sending(uuid) -> Copy(tx("Counting your chips…"))
                     else -> Copy(tx("Not sent yet. It goes by itself the next time you are here online."))
                 }
@@ -66,10 +66,10 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             val live={ owner==g.gameOwner && access==g.badgeAccess() && g.page==Page.END &&
                 g.pitch===room && if(room!=null)room.n==lookup.n && !room.elsewhere && room.playingSide!=null
                 else s.track.str("uuid")==uuid }
-            ModeLedger.follow(lookup,{g.api.send("account/games/match","POST",it)},live) { row=it;told(it) }
+            ModeLedger.follow(lookup,{g.api.send("account/games/match","POST",it)},live) { g.api.home.forget();row=it;told(it) }
             if(live()) {
                 ended=true
-                if(row!=null)g.loadRewards()
+                if(row!=null) {g.api.home.forget();g.loadRewards()}
             }
         }
         if(row==null && !ended)Copy(tx("Counting your chips…"))
@@ -84,7 +84,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
     when(status) {
         ModeLedger.Status.WAITING -> Copy(tx("Not counted yet. Any chips it pays go on your account."),size=14)
         ModeLedger.Status.OLD -> Copy(tx("The rules changed after this game began, so it pays no chips."),size=14)
-        ModeLedger.Status.REFUSED -> Copy(tx("This game could not be counted."),size=14)
+        ModeLedger.Status.REFUSED -> Copy(tx("This game couldn't be counted."),size=14)
         else -> {
             val paid=checkNotNull(row)
             val amount=paid.optInt("chips")
@@ -98,7 +98,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
                 var list by remember(owner,access,paid) {mutableStateOf<JSONObject?>(null)}
                 if(catalog==null)LaunchedEffect(owner,access,paid) {
                     try {
-                        val fresh=g.api.send("account/badges?variant=any")
+                        val fresh=g.api.read(HomeAnswers.ALL_BADGES)
                         if(owner==g.accountId && access==g.badgeAccess())list=fresh
                     } catch(e:CancellationException) {throw e}
                       catch(_:Exception) { /* The badge book can be opened later. */ }

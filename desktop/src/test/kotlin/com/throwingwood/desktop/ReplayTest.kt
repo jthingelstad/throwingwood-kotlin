@@ -3,6 +3,7 @@ package com.throwingwood.desktop
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.Session
+import com.throwingwood.renderer.TimedThrow
 import java.nio.file.Files
 import kotlinx.coroutines.*
 import kotlin.test.*
@@ -10,6 +11,15 @@ import kotlin.test.*
 /** The replay's own controls: PAUSE, NEXT THROW, BACK and its end (the web's src/replay/player.js). */
 class ReplayTest {
     private fun rest(s:Session) {var n=0;while(s.busy && n++<4000)s.tick(.05);assertFalse(s.busy)}
+
+    /** The throw to go: its swing starts by itself when the count ends, on the board's own clock from [from]. */
+    private fun togo(s:Session,from:Double) {
+        var now=from
+        var n=0
+        while(s.kind=="togo" && s.ready && s.stroke.phase==TimedThrow.Phase.THROW && n++<400) {now+=.05;s.togoStep(now);s.tick(.05)}
+        assertNotEquals(TimedThrow.Phase.THROW,s.stroke.phase,"the count ends in a swing: ${s.kind} ready ${s.ready} shown ${s.togoShown} ${s.need}")
+        s.tap(now+.7);s.tap(now+1.1);s.tap(now+1.2)
+    }
 
     @Test fun theReplayStepsPausesAndEnds()=runBlocking {
         val dir=Files.createTempDirectory("tw-replay").toFile()
@@ -21,7 +31,8 @@ class ReplayTest {
                 var throws=0
                 var n=0
                 while(throws<8 && n++<20_000) {
-                    if(s.ready) {
+                    if(s.ready && s.kind=="togo")togo(s,n*100.0)
+                    else if(s.ready) {
                         s.tap(n*10.0);s.tap(n*10+.7);s.tap(n*10+1.1);s.tap(n*10+1.2)
                         throws++
                     }
@@ -90,7 +101,8 @@ class ReplayTest {
                     var throws=0
                     while(n++<20_000) {
                         if(at%3==0 && s.isCpu && !s.busy && throws>1 || at%3==1 && s.busy && s.isCpu && throws>at/3 || at%3==2 && s.kind=="raise" && !s.busy)break
-                        if(s.ready) {s.tap(n*10.0);s.tap(n*10+.7);s.tap(n*10+1.1);s.tap(n*10+1.2);throws++}
+                        if(s.ready && s.kind=="togo") {togo(s,n*100.0);throws++}
+                        else if(s.ready) {s.tap(n*10.0);s.tap(n*10+.7);s.tap(n*10+1.1);s.tap(n*10+1.2);throws++}
                         s.tick(.05)
                         if(s.kind in listOf("raise","punish") && !s.busy && at%3!=2)s.raise.auto()
                     }
@@ -116,7 +128,7 @@ class ReplayTest {
                 assertEquals("togo",s.kind)
                 g.resign()
                 assertEquals("A",s.need.str("resignPending"))
-                s.tap(1.0);s.tap(1.7);s.tap(2.1);s.tap(2.2)
+                togo(s,1.0)
                 var n=0
                 while(s.kind!="over" && n++<400)s.tick(.05)
                 assertEquals("over",s.kind)

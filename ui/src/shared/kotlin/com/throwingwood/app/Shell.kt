@@ -42,9 +42,9 @@ internal fun footBar(screen:DpSize)=!wideWindow(screen) && !shortWindow(screen)
 
 /** The tabs, PLAY in the middle: a signed-out player's are Pitches and PLAY. */
 internal fun Game.tabs():List<Page> = buildList {
-    // in a mode its Games stand where Pitches do
+    // pitches are where every game is played, whatever Home shows
     // (before the site was first heard from, Pitches stands there and says it cannot be reached, as the web's)
-    if(modeWithGames!=null)add(Page.MODE_GAMES) else if(enabled("pitches") || friends && versions.length()==0)add(Page.PITCHES)
+    if(enabled("pitches") || friends && versions.length()==0)add(Page.PITCHES)
     if(signed && enabled("badges") && (enabled("chips") || chips.optBoolean("preview")))add(Page.LOCKER)
     add(Page.PLAY)
     if(signed && enabled("badges"))add(Page.BADGES)
@@ -57,7 +57,7 @@ internal val Page.tab get()=when(this) {
     else -> this
 }
 /** The tab that is lit: Settings and Your games keep the one they were opened from. */
-internal val Game.tabNow get()=onScreen.let {if(it==Page.SETTINGS || it==Page.GAMES)lastTab else it.tab}
+internal val Game.tabNow get()=onScreen.let {if(it==Page.SETTINGS || it==Page.GAMES || it==Page.MODE_GAMES)lastTab else it.tab}
 /** The previous or the next tab, round the end; false where there is none to turn. */
 internal fun Game.turnTab(forward:Boolean):Boolean {
     val all=tabs()
@@ -119,8 +119,8 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
 }
 @Composable private fun Modifier.tabbed(g:Game,p:Page,on:Boolean,words:String):Modifier {
     val tx=LocalPhrases.current
-    val waiting=if(p==Page.MODE_GAMES)g.toFinish else 0
-    val said=if(waiting>0)tx("Games: {0} to finish",waiting) else words
+    val waiting=if(p==Page.PITCHES)g.toFinish else 0
+    val said=if(waiting>0)tx("Pitches: {0} to finish",waiting) else words
     return press(id="tab-"+p.name.lowercase()) {g.tab(p)}.clearAndSetSemantics {
         contentDescription=said;selected=on;role=Role.Tab;onClick {g.tab(p);true}
     }
@@ -169,7 +169,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
                             Text(words,fontFamily=Head,fontSize=type,lineHeight=type*1.06f,
                                 maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
                         }
-                        if(p==Page.MODE_GAMES)Waiting(g.toFinish,Modifier.align(Alignment.TopEnd))
+                        if(p==Page.PITCHES)Waiting(g.toFinish,Modifier.align(Alignment.TopEnd))
                     }
                 }
             }
@@ -220,7 +220,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
                     TabArt(g,p,on,true,28.dp)
                     if(said)Text(words,Modifier.widthIn(max=130.dp),fontFamily=Head,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
                 }
-                if(p==Page.MODE_GAMES)Waiting(g.toFinish,Modifier.align(Alignment.TopEnd).offset(2.dp,(-4).dp))
+                if(p==Page.PITCHES)Waiting(g.toFinish,Modifier.align(Alignment.TopEnd).offset(2.dp,(-4).dp))
             }
         }
     } }
@@ -259,7 +259,7 @@ internal fun Game.turnTab(forward:Boolean):Boolean {
                         .padding(start=if(p==Page.PLAY)4.dp else 11.dp,end=18.dp),Arrangement.spacedBy(8.dp),Alignment.CenterVertically) {
                         TabArt(g,p,on,true)
                         Text(words,Modifier.widthIn(max=160.dp),fontFamily=Head,fontSize=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(on)ink else paper)
-                        if(p==Page.MODE_GAMES)Waiting(g.toFinish)
+                        if(p==Page.PITCHES)Waiting(g.toFinish)
                     }
                 }
             }
@@ -434,7 +434,7 @@ internal val shellPages=setOf(Page.PLAY,Page.PITCHES,Page.MODE_GAMES,Page.LOCKER
             when(page) {
                 Page.PLAY -> HomePage(g,screen,Modifier.fillMaxSize())
                 Page.PITCHES -> PitchesTab(g,wide)
-                Page.MODE_GAMES -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp,10.dp,16.dp,34.dp),Alignment.TopCenter) {ModeGames(g)}
+                Page.MODE_GAMES -> TabPage(g,LocalPhrases.current("Games"),wide,back=true) {ModeGames(g)}
                 Page.GAMES -> YourGames(g,wide)
                 Page.LOCKER -> LockerPage(g,wide)
                 Page.SHOP -> ShopPage(g,wide)

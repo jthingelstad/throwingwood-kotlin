@@ -130,7 +130,7 @@ screenshots and test commands. The rest of this guide covers Android.
   TimedThrow measures the three input events against the Apple power fixture.
 * **pitch** shares OkHttp, revision 3 sockets, hash checks and the save
   format. Its Android Vault uses Android Keystore for credentials, reconnect
-  keys and pending reveals. Checkpoints use AtomicFile.
+  keys. Checkpoints use AtomicFile.
 * **input** owns the [action table](../input/src/commonMain/kotlin/com/throwingwood/input/Actions.kt).
   Android passes touch, gamepad KeyEvent and joystick MotionEvent timestamps
   through it. Touch hides controller hints and focus rings.
@@ -294,12 +294,16 @@ node tools/preview.mjs
 Connect an Android emulator to those services. Its API port forwards to
 the local pitch server, which includes a memory account store and fake mail.
 The preview must be on port 4322. Run the normal instrumented suite
-**before** forwarding ports. OfflineLaunchTest simulates losing and
+**before** forwarding ports, with the emulator's animations off (`adb shell settings
+put global animator_duration_scale 0`, and the same for `window_animation_scale` and
+`transition_animation_scale`), as CI does: Home's logo never stops moving, so a
+screen test waits for ever. OfflineLaunchTest simulates losing and
 regaining the signal by binding port 8798 itself.
 
 With one disposable emulator running, run just the two server tests.
-The first checks a bot pitch against a spectator. The second plays the
-sealed opening, reconnects a player and checks both engines agree.
+The first checks a bot pitch against a spectator. The second counts down to
+the throw to go, throws both batons together, reconnects a player and checks
+both engines agree.
 
 ```sh
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
@@ -380,8 +384,8 @@ since it cannot read a Gradle build by itself.
 
 ## Additional regression checks
 
-The two-player loopback test exercises sealed opening throws, simultaneous
-reveals and rebuilding the log after reconnect. The Android fixture tests
+The two-player loopback test exercises the 3, 2, 1 to the throw to go, both
+batons landing together and a game rebuilt after reconnect. The Android fixture tests
 use the iPhone timed-power cases for Easy, Standard and Hard. The native
 symbol check examines both ABIs in the packaged APK and bundle.
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.KubbMode
 import com.throwingwood.renderer.isMany
+import com.throwingwood.renderer.laneIds
 import org.json.JSONObject
 
 /** The page of a mode's rules (the web's src/modes/rules-page.js and each mode's how): the mode's name on
@@ -46,7 +47,7 @@ import org.json.JSONObject
                 Text(name,Modifier.semantics {heading()},fontFamily=Head,fontSize=(if(side)27 else 38).sp,lineHeight=(if(side)28 else 39).sp,color=Ink)
                 when(mode) {
                     HomeMode.BASEBALL -> Copy(tx("Kubb in turns, with innings and runs: not baseball with a bat. Same wood, same throw."))
-                    HomeMode.POWER -> Copy(tx("It is Kubb, and what you do on the pitch fills your meter. Spend it on a move before you throw."))
+                    HomeMode.POWER -> Copy(tx("Kubb, but your throws earn power. Spend it on moves."))
                     else -> Unit
                 }
             }
@@ -172,13 +173,13 @@ private val powerDoes=mapOf("lowg" to "This throw floats at half gravity","giant
     @Composable fun list(vararg rules:String)=Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {rules.forEachIndexed {i,r->
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Strong("${i+1}.");Copy(r,Modifier.weight(1f)) }
     }}
-    if(view?.isMany!=true)list(tx("You and your opponent each get a pitch of your own, side by side, and as many batons as you can throw."),
+    if(view?.isMany!=true)list(tx("Everyone gets a pitch of their own, side by side, and as many batons as they can throw."),
         tx("At GO, knock down your five baseline kubbs. Every throw is from your baseline."),
         tx("Then the king. First king down wins."),
         tx("Topple the king before your five are down and you are out."),
         tx("After five minutes, the most kubbs down wins."))
-    if(view==null)Heading(tx("Last one standing of eight"),24)
-    if(view==null || view.isMany)list(tx("{0} players, each on their own pitch, all at once. The last one in wins.",8),
+    if(view==null)Heading(tx("Last one standing"),24)
+    if(view==null || view.isMany)list(tx("{0} players, each on their own pitch, all at once. The last one in wins.",view?.laneIds()?.size ?: 8),
         tx("A kubb you knock down flies to a rival, or stops one coming at you."),
         tx("Kubbs sent to you stand in your field, with their sender's number. Take those first, then your five, then the king."),
         tx("Your field holds {0}. One more and your pitch cracks. {1} cracks and you are out.",5,3),

@@ -96,7 +96,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var authenticating by mutableStateOf(false)
     /** The player who has just verified their email here, and so may link Steam. */
     var linkCandidate by mutableStateOf<String?>(null)
-    private var making:Job?=null
     /** A replay opened from a finished game's card goes back to it. */
     var correction by mutableDoubleStateOf(config.lag)
     var reduced by mutableStateOf(config.reduced)
@@ -239,7 +238,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     fun cameBack() { if(page==Page.PLAY)loadNews() }
     fun home() {
         localGames?.abandon()
-        making?.cancel()
         quietEmotes()
         prize=obj()
         clearNewBadges()
@@ -423,21 +421,6 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     }
     fun refreshPlayer() {
         if(login?.hasSession==false && signed)setAccount(null)
-    }
-    fun make() {
-        if(busy || !friends)return
-        beforeHosting { makeQuickPitch() }
-    }
-    private fun makeQuickPitch() {
-        busy=true
-        making=scope.launch {
-            try {
-                val response=api.send("pitches","POST",obj("quick" to true,"name" to JSONObject.NULL,"scene" to backyard.scene))
-                join(response.child("pitch").getString("code"),make=true)
-            } catch(e:CancellationException) { throw e }
-            catch(e:Exception) { error="The game could not be made. Try again in a moment." }
-            finally { busy=false; refreshPlayer() }
-        }
     }
     override fun showPage(p:Page) { stack.clear();pitchCards.open.clear(); page=p }
     /** A build with no site plays no one; the loopback servers of development and tests are always open. */

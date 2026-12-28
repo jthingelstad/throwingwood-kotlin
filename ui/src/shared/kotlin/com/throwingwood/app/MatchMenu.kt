@@ -65,14 +65,14 @@ import org.json.JSONObject
         else Spacer(Modifier)
         Quiet(if(online && g.pitch?.observer==true)tx("Leave pitch") else tx("Home"),id="home") {g.home()}
     }
-    Box(Modifier.fillMaxWidth(),Alignment.Center) {Copy("$gameVersion (${s.engine.version})",color=Muted,size=14)}
+    Box(Modifier.fillMaxWidth(),Alignment.Center) {Copy(versionLabel(s.engine.version),color=Muted,size=14)}
 }
 /** RESIGN asks first, in the menu's place: no, or Back, changes nothing. */
 @Composable internal fun ResignCard(g:Game) {
     val tx=LocalPhrases.current
     fun pitch() {while(g.page==Page.RESIGN || g.page==Page.MENU)g.back()}
     Heading(tx("Resign this game?"))
-    Copy(tx("This cannot be undone."))
+    Copy(tx("This can't be undone."))
     BigGo(tx("KEEP PLAYING"),"resign-no") {pitch()}
     Box(Modifier.fillMaxWidth().padding(end=8.dp),Alignment.CenterEnd) {
         Quiet(tx("Resign"),id="resign-yes") {
@@ -82,4 +82,6 @@ import org.json.JSONObject
         }
     }
 }
-@Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood $gameVersion (${g.engine.version})",color=Muted,size=14)
+/** The app's version and the engine's, or one number when they are the same. */
+internal fun versionLabel(engine:String,app:String=gameVersion)=if(app==engine)app else "$app ($engine)"
+@Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood "+versionLabel(g.engine.version),color=Muted,size=14)

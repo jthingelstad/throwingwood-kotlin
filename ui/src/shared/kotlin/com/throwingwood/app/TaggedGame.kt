@@ -49,7 +49,7 @@ object TaggedGameWords {
     }
 }
 
-internal const val NO_REPLAY_HERE="This replay could not be played here."
+internal const val NO_REPLAY_HERE="This replay couldn't be played here."
 /** A game found by its tag, over this page: who won, who played, where, and its replay. */
 internal fun Game.openTaggedGame(found:JSONObject)=sheet(phrases("GAME")) {TaggedGame(this@openTaggedGame,found)}
 @Composable private fun ColumnScope.TaggedGame(g:Game,found:JSONObject) {

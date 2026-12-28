@@ -67,7 +67,7 @@ internal fun Game.kingLine(tx:Phrases):String {
     val links:@Composable ColumnScope.()->Unit={
         if(rows.isNotEmpty() && g.enabled("badges"))BadgeStrip(g,rows,if(wide)6 else 4)
         LinkRow(tx("Games and replays"),tx("Every game you played"),"your-games") {
-            g.runTask {g.games=g.api.send("account/games");g.push(Page.GAMES)}
+            g.runTask {g.games=g.api.read("account/games");g.push(Page.GAMES)}
         }
         if(pitches!=null && g.enabled("pitches")) {
             val named=pitches.sortedWith(compareByDescending<JSONObject> {it.optInt("plays")}.thenByDescending {it.optLong("last")}).take(2)
@@ -146,7 +146,7 @@ internal suspend fun Game.askPitches() {
     if(!signed || !enabled("pitches"))return
     val owner=accountId
     try {
-        val list=api.send("account/pitches").items("pitches")
+        val list=api.read(HomeAnswers.PITCHES).items("pitches")
         if(owner==accountId)yourPitches=list
     } catch(e:CancellationException) {throw e} catch(_:Exception) { /* the row waits for the next time */ }
 }
@@ -196,6 +196,21 @@ internal suspend fun Game.askPitches() {
                             if(owner==g.accountId)g.accountSaved(account)
                         }}
                     }
+                    // null without a profile, which has no Backyard yet
+                    var yard by remember(g.accountId) {mutableStateOf<JSONObject?>(null)}
+                    LaunchedEffect(g.accountId) {
+                        yard=try {g.api.home.backyard()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {null}
+                    }
+                    yard?.let {at->
+                        val hidden=at.optBoolean("hidden")
+                        SettingRow(tx("Hide my Backyard"),tx(if(hidden)"On" else "Off"),"hide-backyard",enabled=!g.busy) {
+                            g.onOff(tx("Hide my Backyard"),hidden,tx("Only people with the link can come.")) {on->g.runTask {
+                                val owner=g.accountId
+                                val now=g.api.send("account/backyard","PUT",obj("hidden" to on)).getJSONObject("backyard")
+                                if(owner==g.accountId)yard=now
+                            }}
+                        }
+                    }
                     SettingRow(tx("Download my data"),"","export-account",enabled=!g.busy,open=desk.export)
                 }
             } else if(g.pitch==null && g.accounts && g.enabled("accounts"))Act(tx("Sign in"),"sign-in",color=Gold) {g.push(Page.ACCOUNT)}
@@ -205,7 +220,7 @@ internal suspend fun Game.askPitches() {
                     Act(tx("Sign out"),"sign-out",Modifier.weight(1f),enabled=!g.busy) {desk.signOut(false)}
                     val all=tx("Sign out everywhere")
                     Act(tx("EVERYWHERE"),"sign-out-everywhere",Modifier.weight(1f).semantics {contentDescription=all},enabled=!g.busy) {
-                        g.ask(tx("Sign out everywhere?"),listOf(tx("Every phone and browser signed in as you signs out. Your games and badges stay.")),
+                        g.ask(tx("Sign out everywhere?"),listOf(tx("Your games and badges stay.")),
                             tx("SIGN OUT EVERYWHERE"),"signout-all") {desk.signOut(true)}
                     }
                 }
@@ -222,24 +237,23 @@ internal suspend fun Game.askPitches() {
     }
 }
 /** On or Off, in a card. */
-internal fun GameCore.onOff(title:String,now:Boolean,set:(Boolean)->Unit)=
-    choose(title,listOf("on" to phrases("On"),"off" to phrases("Off")),if(now)"on" else "off") {set(it=="on")}
+internal fun GameCore.onOff(title:String,now:Boolean,note:String?=null,set:(Boolean)->Unit)=
+    choose(title,listOf("on" to phrases("On"),"off" to phrases("Off")),if(now)"on" else "off",note) {set(it=="on")}
 
 /** Settings' rows on both platforms after their own. */
 @Composable internal fun MotionRow(g:Game,now:Boolean,set:(Boolean)->Unit) {
     val tx=LocalPhrases.current
-    SettingRow(tx("Reduce motion"),tx(if(now)"On" else "Off"),"reduce-motion") {g.onOff(tx("Reduce motion"),now,set)}
+    SettingRow(tx("Reduce motion"),tx(if(now)"On" else "Off"),"reduce-motion") {g.onOff(tx("Reduce motion"),now,set=set)}
 }
 @Composable private fun GuestName(g:Game) {
     val tx=LocalPhrases.current
-    SettingsPart(tx("Your name for now")) {
+    SettingsPart(tx("Your name")) {
         Column(Modifier.padding(14.dp,10.dp,14.dp,12.dp),Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                 WhoFace(Who.GUEST,46.dp,Ink)
                 Heading(g.name,22,Modifier.weight(1f))
                 Act(tx("Shuffle"),"shuffle",Modifier) {g.shuffleName()}
             }
-            Copy(tx("A name we picked for you. Players see it on the pitch."),color=Muted,size=14)
         }
     }
 }

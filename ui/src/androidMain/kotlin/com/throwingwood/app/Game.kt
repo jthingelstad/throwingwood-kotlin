@@ -398,7 +398,7 @@ class Game(val context: Application,scope:CoroutineScope):
         if (!api.signedIn || !enabled("accounts")) return
         val read=language.beginRead()
         runTask(false) {
-            account=try {api.send("account").child("account")} catch(e:Refusal) {
+            account=try {api.read("account").child("account")} catch(e:Refusal) {
                 // the session ended somewhere else: nobody is signed in here now
                 if(!api.signedIn && signed)clearAccount()
                 throw e
@@ -458,7 +458,8 @@ class Game(val context: Application,scope:CoroutineScope):
                         is SharedLink.Record -> {
                             val p=target.data
                             val actual=KubbMode.of(p.str("variant","kubb"),p.str("game"))
-                            if(actual==null || expected!=null && actual!=expected || actual!=KubbMode.KUBB && !actual.validRecord(p))
+                            // a pitch plays any game: its host may have picked another since the link was sent
+                            if(actual==null)
                                 error=ModePitch.UPDATE
                             else arrive(p,actual)
                         }

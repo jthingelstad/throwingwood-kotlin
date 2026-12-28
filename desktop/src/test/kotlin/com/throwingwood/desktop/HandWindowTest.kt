@@ -37,8 +37,8 @@ class HandWindowTest {
         assertEquals("1 Run",de("baseball.runs","count" to 1))
         assertEquals("0 Runs",de("baseball.runs","count" to 0))
         assertEquals("5 Runs",de("baseball.runs","count" to 5))
-        assertEquals("Das hat nicht geklappt. Versuche es gleich noch einmal.",de("active.failed"))
-        assertEquals("That did not work. Try again in a moment.",Messages("ar")("active.failed"))
+        assertEquals("Das hat nicht geklappt. Versuch es noch einmal.",de("active.failed"))
+        assertEquals("That didn't work. Try again.",Messages("ar")("active.failed"))
         val missing=Messages("sv-SE",mapOf("timedHand.gold" to mapOf("en" to mapOf("other" to "Gold"))))
         assertEquals("Gold",missing("timedHand.gold"))
     }

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v4.1.8"
+TAG = "v4.3.4"
 OLDER = []
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"
@@ -29,7 +29,7 @@ TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "edfb6bf65d61c8522f359b5b5629850d575c5607"
+WEB = "b3df3fe110be05d3412ca44ab74f0fa2a013c8b1"
 # About's credits in every language (contract/about.json), which scripts/messages.py writes
 # into AboutCredits.kt: at its own commit, since a name there needs no new words.
 ABOUT = "ae51aea52bb7ad5e2550b58e3a599056efc6d74e"

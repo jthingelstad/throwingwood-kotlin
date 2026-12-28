@@ -193,14 +193,17 @@ private class RaceTold(val words:()->RaceWords) {
     /** What lands next is judged at the release of a baton still in the air. */
     fun due()=if(latest.lane(me).optInt("batons")>view.lane(me).optInt("batons"))min(clock,latest.lane(me).child("last").optLong("t",clock)) else clock
     fun cracking()=crack?.let {it to (clock-it.at>=CRACKS)}
+    private fun mine(id:String)=id==if(view.isCrowd)player else me
     private fun race(id:String,a:JSONObject,b:JSONObject,now:Long) {
         val w=words()
-        if(b.optBoolean("kingOpen") && !a.optBoolean("kingOpen") && b.isNull("time") && b.isNull("out"))say(id,now,w.open(id==me,id),SP_ME,1000,1800)
-        if(!b.isNull("time") && a.isNull("time"))say(id,now,w.finished(id==me,id,b.optLong("time")),SP_ME,1600,1800)
-        if(b.str("out")=="early" && a.isNull("out"))say(id,now,w.early(id==me,id),SP_BEHIND,1600,2000)
+        if(b.optBoolean("kingOpen") && !a.optBoolean("kingOpen") && b.isNull("time") && b.isNull("out"))say(id,now,w.open(mine(id),id),SP_ME,1000,1800)
+        if(!b.isNull("time") && a.isNull("time"))say(id,now,w.finished(mine(id),id,b.optLong("time")),SP_ME,1600,1800)
+        if(b.str("out")=="early" && a.isNull("out"))say(id,now,w.early(mine(id),id),SP_BEHIND,1600,2000)
     }
     private fun say(id:String,now:Long,lines:List<String>,color:Color,mine:Int,theirs:Int) {
-        val own=id==me
+        // somebody who watches a race of many has no words of their own; a rival's come one at a time
+        val own=if(view.isCrowd)id==player else id==me
+        if(view.isCrowd && !own)moments.removeAll {!it.big}
         val ms=if(own)mine else theirs
         moments+=Moment(lines,if(own)color else SP_THEM,own,ms,now+ms)
     }
@@ -323,6 +326,39 @@ private val Session.raceClock get()=if(mode==Session.Mode.REPLAY)variant.optLong
         }
     }
 }
+/** The count to the throw for first: 3, 2, 1, GO, over the pitch and not in the way of the hand. */
+@NonSkippableComposable
+@Composable internal fun TogoCountView(g:Game) {
+    val s=g.session
+    var n by remember(s) {mutableStateOf<Int?>(null)}
+    // frames only while there is a count: a board at rest draws none
+    val counts=s.togoCounts
+    LaunchedEffect(s,counts) {
+        if(counts)while(true) {withFrameNanos {};n=s.togoShown}
+        n=null
+    }
+    val shown=n ?: return
+    if(g.onScreen!=Page.BOARD || s.gameMode.race)return
+    val tx=LocalPhrases.current
+    val still=LocalStill.current
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val low=maxHeight<=520.dp
+        val half=if(low)48.dp else 60.dp
+        val top=min(max(maxHeight*.42f,if(low)222.dp else 322.dp)-half,maxHeight-half*2).coerceAtLeast(0.dp)
+        Box(Modifier.fillMaxWidth().padding(top=top).height(half*2),Alignment.Center) {
+            key(shown) {
+                val at=remember {Animatable(0f)}
+                LaunchedEffect(Unit) {at.animateTo(1f,tween(250,easing=EaseOut))}
+                Word(if(shown==0)tx("GO") else "$shown",if(low)96f else 120f,12f,Modifier.graphicsLayer {
+                    if(still)return@graphicsLayer
+                    val from=if(shown==0)1.12f else 1.5f
+                    val k=from+(1f-from)*at.value
+                    scaleX=k;scaleY=k;alpha=.2f+.8f*at.value
+                }.semantics {liveRegion=LiveRegionMode.Assertive},if(shown==0)SP_AHEAD else Color(0xfff25c54))
+            }
+        }
+    }
+}
 /** A race against the computer, held while the app was away. */
 @Composable private fun Held(s:Session) {
     val tx=LocalPhrases.current
@@ -347,7 +383,6 @@ private val Session.raceClock get()=if(mode==Session.Mode.REPLAY)variant.optLong
 
 // ---------- King Race
 
-/** How tall King Race's clock and gap line stand on an upright screen: the map goes under them. */
 /** Where a throw's words begin under a race on a wide screen; 0 outside one. */
 internal fun Game.raceTop(w:Dp,h:Dp)=when {
     !session.gameMode.race -> 0.dp
@@ -363,7 +398,13 @@ internal fun raceClock(w:Dp)=(w.value*.15f).coerceIn(50f,78f)
     val tx=LocalPhrases.current
     val v=told.view
     val me=told.me
-    val other=v.laneIds().firstOrNull {it!=me} ?: "B"
+    val crowd=v.isCrowd
+    // the view with every lane as it is told
+    val seen=if(crowd)obj("kubbs" to v.optInt("kubbs",5),"lanes" to JSONObject().also {all->v.laneIds().forEach {all.put(it,told.lane(it))}}) else v
+    val front=if(crowd)Races.front(seen) else emptyList()
+    val other=Races.rival(seen,me)
+    val gone=crowd && told.player?.let {!told.lane(it).isNull("out")}==true
+    fun tone(id:String)=rgb(Races.colour(v,id,told.player))
     val mine=told.lane(me);val theirs=told.lane(other)
     val kubbs=v.optInt("kubbs",5)
     val phase=v.str("phase")
@@ -379,7 +420,9 @@ internal fun raceClock(w:Dp)=(w.value*.15f).coerceIn(50f,78f)
         val blink=if(photo && !still)rememberInfiniteTransition("Photo").animateFloat(1f,.35f,infiniteRepeatable(keyframes {durationMillis=1000;1f at 0;1f at 499;.35f at 500;.35f at 999}),"Blink") else null
         val size=if(low)15f else 20f
         Box(Modifier.heightIn(min=size.dp).graphicsLayer {alpha=blink?.value ?: 1f}.semantics {liveRegion=LiveRegionMode.Polite}) {
-            if(at!=null)Word(if(photo)tx("Photo finish") else at.words,size,if(low)4f else 5f,color=if(photo)SP_ME else if(at.lead>0)SP_AHEAD else if(at.lead<0)SP_BEHIND else SP_PAPER)
+            val place=if(crowd)words.ordinal(front.indexOf(me)+1)+" "+tx("of {0}",front.size)+" · " else ""
+            if(gone && !photo) {if(phase=="race")Word(tx("You're out"),size,if(low)4f else 5f)}
+            else if(at!=null)Word(if(photo)tx("Photo finish") else place+at.words,size,if(low)4f else 5f,color=if(photo)SP_ME else if(at.lead>0)SP_AHEAD else if(at.lead<0)SP_BEHIND else SP_PAPER)
         }
     }
     val lanes:@Composable ()->Unit={
@@ -395,19 +438,38 @@ internal fun raceClock(w:Dp)=(w.value*.15f).coerceIn(50f,78f)
             .clearAndSetSemantics {contentDescription=rows.indices.joinToString(". ") {words.lane(names[it],rows[it])}},Arrangement.spacedBy(7.dp),Alignment.CenterVertically) {
             cells(Alignment.End) {i->Word(names[i],type[i],if(i==0)5f else 4f,Modifier.widthIn(max=(type[i]*7).dp),tint(i))}
             cells(Alignment.Start) {i->
-                Track(rows[i],Races.progress(rows[i],kubbs),if(i==0)SP_ME else SP_THEM,
+                Track(rows[i],Races.progress(rows[i],kubbs),if(crowd)tone(if(i==0)me else other) else if(i==0)SP_ME else SP_THEM,
                     if(i==0)(if(wide)DpSize(18.dp,33.dp) else DpSize(13.dp,24.dp)) else if(wide)DpSize(14.dp,25.dp) else DpSize(10.dp,18.dp),
                     if(i==0)(if(wide)DpSize(26.dp,35.dp) else DpSize(19.dp,26.dp)) else if(wide)DpSize(20.dp,27.dp) else DpSize(14.dp,19.dp))
             }
             cells(Alignment.Start) {i->Batons(rows[i].optInt("batons"),type[i],if(i==0)5f else 4f,if(i==0)DpSize(9.dp,20.dp) else DpSize(7.dp,15.dp),tint(i),(type[i]*1.9f).dp)}
         }
     }
+    // everybody else: whose, and how far they are
+    val racers:@Composable ()->Unit={
+        val width=if(low)24 else 33
+        val fit=((if(low)160 else 220)+3)/(width+3)
+        Column(Modifier.semantics {testTag="race-racers"},Arrangement.spacedBy(3.dp),if(low)Alignment.Start else Alignment.CenterHorizontally) {
+            for(line in v.laneIds().filter {it!=me}.chunked(fit))Row(horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                for(id in line) {
+                    val l=told.lane(id);val out=!l.isNull("out")
+                    Column(Modifier.width(width.dp).alpha(if(out).5f else 1f).clip(RoundedCornerShape(4.dp)).background(Color(0xff232a35))
+                        .clearAndSetSemantics {contentDescription=words.lane(words.name(id),l)},horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text(Races.tag(l,id),Modifier.fillMaxWidth().background(if(out)Color(0xff6b7280) else tone(id)),textAlign=TextAlign.Center,maxLines=1,
+                            style=TextStyle(fontFamily=Head,fontSize=15.sp,lineHeight=17.sp,color=Color.White,shadow=Shadow(SP_INK,Offset.Zero,3f)))
+                        Text(if(!l.isNull("time"))"♛" else if(out)"–" else "${min(kubbs,Races.progress(l,kubbs))}/$kubbs",fontFamily=Body,fontWeight=FontWeight.Bold,
+                            fontSize=(if(low)11 else 13).sp,lineHeight=17.sp,color=Color.White,maxLines=1)
+                    }
+                }
+            }
+        }
+    }
     if(low) {
         // either side of MENU, clear of the map at the left and the throw at the right
         Box(Modifier.width(max(0.dp,menu-56.dp)).padding(top=4.dp),Alignment.TopEnd) {clock()}
-        Column(Modifier.padding(start=menu+8.dp,top=4.dp)) {lanes();gap()}
+        Column(Modifier.padding(start=menu+8.dp,top=4.dp)) {lanes();gap();if(crowd)racers()}
     } else Column(Modifier.align(Alignment.TopCenter).padding(top=if(wide)14.dp else 6.dp),Arrangement.spacedBy(2.dp),Alignment.CenterHorizontally) {
-        clock();gap();Spacer(Modifier.height(2.dp));lanes()
+        clock();gap();Spacer(Modifier.height(2.dp));lanes();if(crowd)racers()
     }
 }
 

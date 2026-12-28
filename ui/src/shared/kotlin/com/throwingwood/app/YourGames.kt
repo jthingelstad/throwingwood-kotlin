@@ -16,7 +16,7 @@ import java.time.format.DateTimeFormatter
 fun Game.openGames() {
     if(guestHere)push(Page.GAMES)
     else runTask {
-        games=api.send("account/games")
+        games=api.read("account/games")
         push(Page.GAMES)
     }
 }
@@ -24,7 +24,7 @@ fun Game.openGames() {
 @Composable internal fun YourGames(g:Game,wide:Boolean,modifier:Modifier=Modifier) {
     val tx=LocalPhrases.current
     // signed in from this page: the account's own list
-    LaunchedEffect(g.signed) {if(g.signed && !g.games.has("games"))g.runTask {g.games=g.api.send("account/games")}}
+    LaunchedEffect(g.signed) {if(g.signed && !g.games.has("games"))g.runTask {g.games=g.api.read("account/games")}}
     TabPage(g,tx(GameLog.TITLE),wide,modifier,back=true) {
         Column(Modifier.widthIn(max=640.dp).fillMaxWidth(),Arrangement.spacedBy(10.dp)) {
             if(g.guestHere) {GuestLog(g);return@Column}

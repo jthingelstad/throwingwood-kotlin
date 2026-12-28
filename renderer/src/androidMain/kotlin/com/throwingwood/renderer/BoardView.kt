@@ -47,6 +47,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
                 session.notice=""
                 session.changed()
             }
+            session.togoStep(seconds)
             if (session.stroke.phase!=TimedThrow.Phase.THROW) progress(session.stroke.arm(seconds))
             // While the meter moves the pitch is still. Only redraw it for camera
             // motion and simulation. Compose invalidates the overlay separately.
@@ -71,7 +72,7 @@ class BoardView(context: Context, val session: Session, private val pitch: Pitch
     }
     fun knock(kind: String,strength: Double) {
         if (haptics) performHapticFeedback(if(kind=="king") HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
-        if (!sound) return
+        if (!sound || kind=="count" || kind=="go") return // a count is felt, never a knock of wood
         val volume=(.24+.56*strength).toFloat().coerceIn(0f,1f)
         audio.play(samples[sample++ % samples.size],volume,volume,1,0,(94..106).random()/100f)
     }

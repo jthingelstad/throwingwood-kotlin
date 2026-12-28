@@ -22,11 +22,10 @@ import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.*
 import com.throwingwood.renderer.stamp
-import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import kotlin.random.Random
 
-// A Kubb pitch's lobby, as the web's (src/ui/lobby.jsx): the way back and the pitch menu at the top, the
+// The pitch's lobby, whatever its host picked to play, as the web's (src/ui/lobby.jsx): the way back and the pitch menu at the top, the
 // pitch's name and one line of facts, the seats under Us and Them, then one note and PLAY, or READY for
 // everyone but the host. A tap on anything opens its card.
 
@@ -44,18 +43,35 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     val record=g.detail.takeIf {it.str("code")==r.code} ?: JSONObject()
     val host=r.mine && !r.observer
     /** The host may change things now. */
-    val open=r.canWrite && !r.settingOut && r.n==0
+    val open=r.canWrite && r.n==0
+    val mode=r.mode
+    val race=r.race
     private val people=r.members.objects()
     private val bots=doc.child("computers")
-    val options=r.call("optionsOf",obj("doc" to doc)) as? JSONObject ?: JSONObject()
+    val options=if(r.modePitch)JSONObject() else r.call("optionsOf",obj("doc" to doc)) as? JSONObject ?: JSONObject()
     val kid=options.str("computer")=="kid"
     val ids=listOf("A","B").associateWith {side->
         doc.child("teams").strings(side).filter {id->bots.has(id) || people.any {it.str("id")==id}}
     }
     val mySide=ids.entries.find {r.you in it.value}?.key
     val order=if(mySide=="B")listOf("B","A") else listOf("A","B")
-    val sides=LobbySeats.sidesOf(doc)
+    /** Every racer has a pitch of their own: no teams, and nobody to wait for but one. */
+    val sides=if(race)1 else LobbySeats.sidesOf(doc)
     val plan=LobbySeats.plan(ids,sides,mySide==null && !r.observer)
+    /** A race's own order: the people in the lanes they take, a place while there is room, then the bots the engine adds. */
+    val racers=if(race)ModePitch.racers(doc).filter {id->ids.values.any {id in it}} else emptyList()
+    val fillers=if(race)r.computers().map {b->
+        val level=b.str("level").takeIf {it in KubbMode.LEVELS} ?: "beginner"
+        Sitter(FILLER+b.str("id").ifEmpty {b.str("name")},null,tx.botName(b.str("name"),level),level=level)
+    } else emptyList()
+    /** The side a new racer joins: the one with fewer. */
+    val nextSide=if(ids.getValue("B").size<ids.getValue("A").size)"B" else "A"
+    val raceRoom=race && ids.getValue(nextSide).size<LobbySeats.TEAM_MAX
+    /** The mode's own option, where it has one. */
+    val innings=doc.child("variantOptions").optInt("innings",6)
+    val botLevel=doc.child("variantOptions").str("level").takeIf {it in KubbMode.LEVELS} ?: KubbMode.LEVELS.first()
+    /** Paused for everybody: no game of it starts. */
+    val paused=!g.modeAccess(mode) && r.modePitch
     /** Us and Them while you sit, else the teams' names. */
     fun word(side:String)=if(mySide==null)teamName(side) else tx(if(side==mySide)LobbyWords.US else LobbyWords.THEM)
     fun teamName(side:String)=r.teamName(side) ?: tx("Team {0}",side)
@@ -87,7 +103,7 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
         return Sitter(id,side,tx.botName(bots.child(id).str("name"),level),level=if(kid)"kid" else level)
     }
     /** Everyone here with no seat, you first. */
-    val watchers=people.filter {m->ids.values.none {m.str("id") in it} && !PitchSocial.isScreen(m)}.map {person(it,null)}.sortedBy {!it.you}
+    val watchers=people.filter {m->ids.values.none {m.str("id") in it} && !PitchSocial.isScreen(m) && m.optBoolean("connected",true)}.map {person(it,null)}.sortedBy {!it.you}
     fun find(id:String)=ids.entries.find {id in it.value}?.let {sitter(id,it.key)} ?: watchers.find {it.id==id}
     val players=ids.values.flatten().count {!bots.has(it)}
     val hostName=names[r.host].orEmpty()
@@ -103,7 +119,11 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     /** A side with more on it than the host's Sides is counted as it sits, your own first: "2 v 1". */
     private val seated=order.map {ids.getValue(it).size}
     /** "1 v 1 · 2-4-6 · wind off · throw for first" */
-    val gameLine=listOfNotNull(if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides),
+    val gameLine=if(r.modePitch)listOfNotNull(tx.title(mode,false),
+        (if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides)).takeIf {!race},
+        tx("{0} innings",innings).takeIf {mode==KubbMode.BASEBALL},
+        tx(botLevel.title()+" bots").takeIf {r.many}).joinToString(" · ")
+    else listOfNotNull(if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides),
         LobbyWords.VALUES.getValue("opening")[options.str("opening")]?.let {tx(it)},
         tx("raise auto").takeIf {options.str("raising")=="auto"},
         options.str("wind").takeIf {it.isNotEmpty()}?.let {tx("wind {0}",tx(it.title()).lowercase(tx.locale))},
@@ -112,15 +132,19 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     /** The one line over PLAY. */
     fun hint():String? {
         if(r.observer)return null
-        if(!host)return if(mySide==null)tx(LobbyWords.TAP_SEAT) else if(hostName.isEmpty())tx(LobbyWords.HOST_STARTS) else tx("{0} starts the game",hostName)
-        if(players==0)return tx(LobbyWords.TAP_SEAT)
-        if(plan.open>0)return if(plan.open==1)tx("1 seat open: tap it to fill") else tx("{0} seats open: tap to fill",plan.open)
-        plan.empty.firstOrNull()?.let {return tx("{0}: {1} plays",word(it),emptyBot)}
+        if(!host)return if(mySide==null)null else if(hostName.isEmpty())tx(LobbyWords.HOST_STARTS) else tx("{0} starts the game",hostName)
+        if(players==0)return null
+        if(race) {if(fillers.isNotEmpty())return tx(LobbyWords.BOTS_FILL)}
+        else {
+            if(plan.open>0)return if(plan.open==1)tx("1 spot open") else tx("{0} spots open",plan.open)
+            plan.empty.firstOrNull()?.let {return tx("{0}: {1} plays",word(it),if(r.modePitch)tx(LobbyWords.BOT) else emptyBot)}
+        }
         val ready=ids.entries.flatMap {(side,who)->who.map {sitter(it,side)}}.count {it.ready}
         return if(ready==0)null else if(ready==1)tx("1 friend ready") else tx("{0} friends ready",ready)
     }
-    val canPlay=open && players>0 && plan.open==0 && r.nextEngine!=null
+    val canPlay=open && !paused && players>0 && (race || plan.open==0)
 }
+private const val FILLER="fill:"
 
 private const val BACK="M15 18l-6-6 6-6"
 private const val MENU="M4 6h16M4 12h16M4 18h16"
@@ -131,21 +155,22 @@ private val Purple=Color(0xff8e44ad)
 @Composable internal fun KubbLobby(g:Game,r:Pitch,door:LobbyDoor) {
     val tx=LocalPhrases.current
     g.revision
+    LaunchedEffect(g.inviting) {if(g.inviting) {g.inviting=false;door.share()}}
     // the pitch's record, where the lobby was reached without its card: its name, tag, PIN and whose it is
     LaunchedEffect(r.code,g.signed) {
         g.runTask(false) {
-            val record=try {g.pitchRecord(r.code)} catch(_:Refusal) {return@runTask}
+            val record=g.heardPitch?.fresh(r.code,g.signed) ?: try {g.pitchRecord(r.code)} catch(_:Refusal) {return@runTask}
             if(g.pitch===r)g.detail=record
         }
     }
     val v=LobbyView(g,r,tx)
     // a side of several plays under a team name: one is made for it until the host picks another
-    LaunchedEffect(v.ids.mapValues {it.value.size},v.host,v.open) {
-        if(v.host && v.open)v.ids.entries.find {it.value.size>1 && r.teamName(it.key)==null}?.let {r.setTeamName(it.key,g.newTeamName())}
+    LaunchedEffect(v.ids.mapValues {it.value.size},v.host,v.open,v.race) {
+        if(v.host && v.open && !v.race)v.ids.entries.find {it.value.size>1 && r.teamName(it.key)==null}?.let {r.setTeamName(it.key,g.newTeamName())}
     }
     // the host's own options go in on a new pitch, the throw for first on unless they last turned it off
     // (the engine's own default is off, the game's is on)
-    val unset=v.host && v.open && v.record.length()>0 && v.doc.child("settings").str("togo").isEmpty()
+    val unset=v.host && v.open && !r.modePitch && v.record.length()>0 && v.doc.child("settings").str("togo").isEmpty()
     LaunchedEffect(unset) {
         if(unset) {
             val mine=obj("togo" to "on")
@@ -156,7 +181,8 @@ private val Purple=Color(0xff8e44ad)
     val gate=r.asksPin!=null && !r.connected && !r.elsewhere
     if(r.observer && !gate && !r.elsewhere)return Door(tx(PitchSocial.WATCHING),640.dp) {WatchCard(v)}
     // whoever made it, or came first to an empty pitch, is its host: nobody to be welcomed by
-    LaunchedEffect(r.connected,r.mine) {if(r.connected && r.mine)g.arriving=null}
+    // (and who has a place on it already is no visitor)
+    LaunchedEffect(r.connected,r.mine,v.mySide,g.arriving) {if(g.arriving!=null && r.connected && (r.mine || v.mySide!=null))g.enter()}
     val hello=g.arriving?.takeIf {it.code==r.code && !gate && !r.elsewhere && !r.stopped && !r.observer}
     Box(Modifier.fillMaxSize()) {
         if(hello==null)Covered(gate) {BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -182,7 +208,8 @@ private val Purple=Color(0xff8e44ad)
         if(gate)Door(tx("A pitch with a PIN")) {PinGate(g,r)}
         else if(hello!=null)Door(tx("Jump in as a guest?")) {
             Welcome(g,r,hello,DoorPitchView(v.title,v.name.ifEmpty {if(v.quick)"" else v.title},v.scene,v.record.optBoolean("pin") || r.pin.isNotEmpty(),
-                v.ids.flatMap {(side,who)->who.filter {it!=r.you}.map {v.sitter(it,side).name}},v.hostName.takeIf {it.isNotEmpty() && !r.mine}))
+                v.ids.flatMap {(side,who)->who.filter {it!=r.you}.map {v.sitter(it,side).name}},v.hostName.takeIf {it.isNotEmpty() && !r.mine},
+                if(r.modePitch)HomeMode.of(v.mode) else null))
         }
     }
 }
@@ -205,7 +232,8 @@ private val Purple=Color(0xff8e44ad)
         v.hostName.isNotEmpty() -> tx("Waiting for {0} to start the match.",v.hostName)
         else -> tx("Waiting for the host to start the match.")
     },size=16)
-    for(side in listOf("A","B"))Labelled(tx("Team {0}",side),
+    if(v.race)Labelled(v.tx.title(v.mode,false),v.racers.joinToString(", ") {v.sitter(it,"A").name}.ifEmpty {tx("nobody yet")})
+    else for(side in listOf("A","B"))Labelled(tx("Team {0}",side),
         v.ids.getValue(side).joinToString(", ") {v.sitter(it,side).name}.ifEmpty {tx("nobody yet")})
     FlowRow(line,Arrangement.spacedBy(5.dp),itemVerticalAlignment=Alignment.CenterVertically) {
         Text(tx("Watching ").trim(' ',':').uppercase(),fontFamily=Body,fontWeight=FontWeight.ExtraBold,fontSize=14.sp,lineHeight=22.sp,letterSpacing=.84.sp,color=Ink)
@@ -217,7 +245,6 @@ private val Purple=Color(0xff8e44ad)
         }
     }
     val said=r.status.takeIf {it.isNotBlank() && it !in connecting && it!=ModePitch.PIN}
-        ?: "Setting out the pitch...".takeIf {r.settingOut}
     if(said!=null)Strong(tx(said))
     FlowRow(Modifier.padding(top=4.dp),Arrangement.spacedBy(10.dp),Arrangement.spacedBy(10.dp)) {
         if(r.stopped)Act(tx("Reconnect"),"reconnect",Modifier,Gold) {r.connect()}
@@ -273,13 +300,22 @@ private val connecting=listOf("Connecting…","Reconnecting…")
     val tx=v.tx
     val g=v.g
     Column(Modifier.widthIn(max=if(wide)760.dp else 740.dp).fillMaxWidth().plateShadow(14,5).outline(Paper,14).padding(12.dp),Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        if(v.race) {
+            val cells=v.racers.map {v.sitter(it,if(it in v.ids.getValue("A"))"A" else "B")}+List(if(v.raceRoom)1 else 0) {null}+v.fillers
+            Cells(cells,if(wide)4 else 2,10.dp,10.dp) {s,cell->
+                when {
+                    s==null -> OpenSeat(v,v.nextSide,cell) {g.takeSeat(v,v.nextSide,door)}
+                    s.id.startsWith(FILLER) -> TakenSeat(v,s,Purple,cell,null)
+                    else -> TakenSeat(v,s,if(s.you)Gold else Purple,cell) {g.seatCard(v.r,s.id,door)}
+                }
+            }
+        } else Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             v.order.forEachIndexed {i,side->
                 Column(Modifier.weight(1f),Arrangement.spacedBy(10.dp)) {
                     Text(v.word(side),Modifier.fillMaxWidth().outline(if(i==0)Gold else Purple,8,2).padding(10.dp,4.dp).semantics {heading()},
                         fontFamily=Head,fontSize=19.sp,lineHeight=23.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(i==0)LocalSkin.current.onGold else Color.White)
                     Cells(v.plan.seats.getValue(side),if(wide)2 else 1,10.dp,10.dp) {id,cell->
-                        if(id==null)OpenSeat(v,side,cell) {g.fillSeat(v.r,side,door)}
+                        if(id==null)OpenSeat(v,side,cell) {g.takeSeat(v,side,door)}
                         else TakenSeat(v,v.sitter(id,side),if(i==0)Gold else Purple,cell) {g.seatCard(v.r,id,door)}
                     }
                 }
@@ -304,7 +340,7 @@ private fun watching(v:LobbyView):String {
 @Composable private fun OpenSeat(v:LobbyView,side:String,modifier:Modifier,onTap:()->Unit) {
     val ink=Ink
     val words=v.tx(if(v.mySide==null)LobbyWords.SIT else LobbyWords.FILL)
-    val whose=v.word(side)
+    val whose=if(v.race)v.tx.title(v.mode,false) else v.word(side)
     Column(modifier.heightIn(min=116.dp).then(if(v.r.observer)Modifier else Modifier.press(id="seat-open",onClick=onTap)).clip(RoundedCornerShape(10.dp)).background(LocalSkin.current.field.copy(.55f)).drawBehind {
         val w=3.dp.toPx()
         drawRoundRect(ink,Offset(w/2,w/2),Size(size.width-w,size.height-w),CornerRadius(9.dp.toPx()),
@@ -330,13 +366,14 @@ internal fun Modifier.greyed()=drawWithCache {
         drawContext.canvas.restore()
     }
 }
-@Composable private fun TakenSeat(v:LobbyView,s:Sitter,ring:Color,modifier:Modifier,onTap:()->Unit) {
+@Composable private fun TakenSeat(v:LobbyView,s:Sitter,ring:Color,modifier:Modifier,onTap:(()->Unit)?) {
     val tx=v.tx
     val words=if(s.level!=null)tx(if(s.level=="kid")"Kid" else LobbyWords.BOT) else listOfNotNull(LobbyWords.YOU.takeIf {s.you},LobbyWords.HOST.takeIf {s.host},
         LobbyWords.IS_READY.takeIf {s.ready},LobbyWords.AWAY.takeIf {s.away}).let {
             if(s.guest && it.size<=(if(s.you)1 else 0))it+LobbyWords.GUEST else it
         }.joinToString(" · ") {tx(it)}
-    Column(modifier.heightIn(min=116.dp).graphicsLayer {alpha=if(s.away).55f else 1f}.press(id=if(s.level!=null)"seat-bot" else "seat-person",onClick=onTap)
+    Column(modifier.heightIn(min=116.dp).graphicsLayer {alpha=if(s.away).55f else 1f}
+        .then(if(onTap!=null)Modifier.press(id=if(s.level!=null)"seat-bot" else "seat-person",onClick=onTap) else Modifier.semantics(true) {})
         .outline(LocalSkin.current.field,10).padding(6.dp,8.dp),Arrangement.spacedBy(4.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
         Face(s,56.dp,ring)
         Text(s.name,fontFamily=Head,fontSize=18.sp,lineHeight=20.sp,color=Ink,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -356,14 +393,14 @@ internal fun Modifier.greyed()=drawWithCache {
     val r=v.r
     Column(Modifier.padding(top=12.dp).widthIn(max=if(wide)420.dp else 740.dp).fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterHorizontally) {
         if(r.status.isNotBlank() && r.status !in connecting && r.status!=ModePitch.PIN)Pill(tx(r.status))
-        else if(r.settingOut)Pill(tx("Setting out the pitch..."))
-        if(r.connected && r.doc.length()>0 && r.nextEngine==null && r.status!=EngineWords.NO_SHARED_ENGINE)Pill(tx(EngineWords.NO_SHARED_ENGINE))
-        newerOffWords(r,tx)?.let {Pill(it)}
+        else if(v.paused && r.connected && r.n==0)Pill(tx(ModePitch.PAUSED))
         r.waitingFor?.let {Pill(tx("Waiting for {0}. The next match starts when they are back.",it))}
         if(r.connected)v.hint()?.let {Pill(it)}
         when {
             r.stopped && r.asksPin==null -> BigAct(tx("Reconnect"),"reconnect",Big.XL) {r.connect()}
-            v.host -> BigAct(tx(LobbyWords.PLAY),"play",Big.XL,enabled=v.canPlay) {v.g.runTask {r.start(stamp())}}
+            v.host -> BigAct(tx(LobbyWords.PLAY),"play",Big.XL,enabled=v.canPlay) {
+                v.g.runTask(false) {if(v.race)r.startRace {stamp()} else r.start(stamp())}
+            }
             else -> BigAct(tx(LobbyWords.READY)+if(r.ready)" ✓" else "","ready",Big.XL,!r.ready,v.mySide!=null && r.connected && r.n==0) {r.setReady(!r.ready)}
         }
     }
@@ -379,6 +416,12 @@ internal enum class Big(val height:Dp,val text:Int,val drop:Int) {LG(56.dp,22,3)
     }
 }
 
+/** As wide as its words: marigold ([go]) or plain. */
+@Composable internal fun LobbyButton(words:String,id:String,go:Boolean=true,enabled:Boolean=true,onTap:()->Unit)=
+    Box(Modifier.graphicsLayer {alpha=if(enabled)1f else .55f}.heightIn(min=48.dp).press(enabled,id,onTap).plateShadow(6,4).outline(if(go)Gold else Paper,6).padding(16.dp,8.dp),Alignment.Center) {
+        Text(words.uppercase(),fontFamily=Head,fontSize=20.sp,lineHeight=22.sp,color=if(go)LocalSkin.current.onGold else Ink)
+    }
+
 // ---------- the cards ----------
 
 /** A card over the lobby, drawn again with every change to the pitch. */
@@ -386,17 +429,23 @@ private fun Game.lobbyCard(r:Pitch,label:String,title:String?=label,content:@Com
     revision
     if(pitch===r)content(LobbyView(this@lobbyCard,r,LocalPhrases.current))
 }
-/** An open seat: sit here, invite by link, or (the host's) a bot. */
+/** An open seat: whoever has none takes it at once, and for anyone else it opens its card. */
+private fun Game.takeSeat(v:LobbyView,side:String,door:LobbyDoor) {
+    val r=v.r
+    if(v.mySide==null && !r.observer && r.canWrite && r.n==0)r.edit("joinTeam",obj("id" to r.you,"side" to side))
+    else fillSeat(r,side,door)
+}
+/** An open seat: join it, invite by link, or (the host's) a bot. */
 private fun Game.fillSeat(r:Pitch,side:String,door:LobbyDoor)=lobbyCard(r,phrases(LobbyWords.FILL_TITLE)) {v->
     val tx=v.tx
-    Note(v.word(side),Modifier.padding(top=0.dp))
+    if(!v.race)Note(v.word(side),Modifier.padding(top=0.dp))
     val room=v.ids.getValue(side).size<LobbySeats.TEAM_MAX
-    val sit=r.canWrite && r.n==0 && room && v.mySide!=side
+    val sit=r.canWrite && r.n==0 && room && if(v.race)v.mySide==null else v.mySide!=side
     if(sit)BigAct(tx(LobbyWords.SIT_HERE),"join-side") {over=null;r.edit("joinTeam",obj("id" to r.you,"side" to side))}
     BigAct(messages()("sharePitch.invite"),"lobby-invite",go=!sit) {over=null;door.share()}
     // only where the tag lets a friend in: an Invite pitch's page has no JOIN
     if(v.tag.isNotEmpty() && v.record.str("mode") in setOf("open","nearby"))Row {Copy(tx(LobbyWords.TELL_TAG)+" ",color=Muted,size=14);Strong(v.tag,size=14)}
-    if(v.host && v.open && room && enabled("bots")) {
+    if(v.host && v.open && room && !v.race && enabled("bots")) {
         Copy(tx(LobbyWords.OR_BOT),color=Muted,size=14)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             for(level in ranks)Box(Modifier.weight(1f).heightIn(min=48.dp).press(id="add-bot") {
@@ -417,6 +466,7 @@ private fun Game.fillSeat(r:Pitch,side:String,door:LobbyDoor)=lobbyCard(r,phrase
 private fun other(side:String)=if(side=="A")"B" else "A"
 private fun withSide(v:LobbyView,side:String?)=when {
     side==null -> v.tx(PitchSocial.WATCHING)
+    v.race -> ""
     v.mySide==null -> v.tx("with {0}",v.word(side))
     side==v.mySide -> v.tx("with us")
     else -> v.tx("with Them")
@@ -443,7 +493,7 @@ private fun Game.seatCard(r:Pitch,id:String,door:LobbyDoor)=lobbyCard(r,LobbyVie
             if(change)Last(tx(LobbyWords.REMOVE_BOT),"seat-remove") {over=null;r.edit("removeComputer",obj("id" to id))}
         }
         s.you -> {
-            WhoHead(v,s,listOfNotNull(tx(LobbyWords.GUEST).takeIf {s.guest},withSide(v,s.side)).joinToString(" · "))
+            WhoHead(v,s,listOfNotNull(tx(LobbyWords.GUEST).takeIf {s.guest},withSide(v,s.side)).filter {it.isNotEmpty()}.joinToString(" · "))
             if(!signed && s.side==null && !r.observer)BigAct(tx(LobbyWords.NEW_NAME),"lobby-name-shuffle",go=false) {shuffleName();r.setName(name)}
             if(!r.observer)Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Label(tx(LobbyWords.YOUR_THROW))
@@ -451,14 +501,14 @@ private fun Game.seatCard(r:Pitch,id:String,door:LobbyDoor)=lobbyCard(r,LobbyVie
                 if(throwLocked)Note(tx(PitchSocial.THROW_LOCKED))
             }
             val to=s.side?.let(::other)
-            if(to!=null && r.canWrite && r.n==0 && v.ids.getValue(to).size<LobbySeats.TEAM_MAX)MoveTo(v,to,"join-side") {move(to)}
+            if(to!=null && !v.race && r.canWrite && r.n==0 && v.ids.getValue(to).size<LobbySeats.TEAM_MAX)MoveTo(v,to,"join-side") {move(to)}
             if(s.side!=null)Last(tx(LobbyWords.SIT_OUT),"sit-out") {over=null;r.edit("joinTeam",obj("id" to id,"side" to JSONObject.NULL))}
         }
         else -> {
             WhoHead(v,s,listOf(s.about,s.tag,tx(if(s.guest)LobbyWords.GUEST else PitchSocial.throwLine(s.thrown)),withSide(v,s.side)).filter {it.isNotEmpty()}.joinToString(" · "))
             if(s.guest)Copy(tx(LobbyWords.NO_PROFILE),color=Muted,size=14)
             else if(door.profile!=null && s.tag.isNotEmpty())BigAct(tx(LobbyWords.PROFILE),"lobby-view-profile",go=false) {over=null;door.profile.invoke(s.tag)}
-            if(change && s.side!=null)MoveTo(v,other(s.side),"member-move") {move(other(s.side))}
+            if(change && s.side!=null && !v.race)MoveTo(v,other(s.side),"member-move") {move(other(s.side))}
             if(change)Last(tx(LobbyWords.REMOVE),"member-kick") {
                 ask(tx("Remove {0}?",s.name),listOf(tx("{0} leaves this pitch and cannot join it again. Anyone else can still join with the link.",s.name)),
                     tx(LobbyWords.REMOVE),"kick") {r.kick(id)}
@@ -496,13 +546,13 @@ internal fun Game.pitchMenu(r:Pitch,door:LobbyDoor)=lobbyCard(r,phrases(LobbyWor
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         LobbyRow(tx(LobbyWords.SHARE),if(v.tag.isEmpty())tx("The link") else tx("Link and tag {0}",v.tag),messages()("sharePitch.share"),"share") {over=null;door.share()}
         LobbyRow(tx(LobbyWords.OPTIONS),tx("For this game: {0}",v.gameLine),tx(if(v.host)LobbyWords.EDIT else LobbyWords.VIEW),"lobby-options-open") {gameOptions(r)}
-        if(v.record.optBoolean("mine") && r.n==0 && !v.quick)LobbyRow(tx(LobbyWords.CHANGE_SCENE),sceneName(v.scene),tx(LobbyWords.CHANGE),"lobby-scene-change") {
+        if(v.host && v.open && !r.modePitch && v.house.isEmpty())LobbyRow(tx(LobbyWords.CHANGE_SCENE),sceneName(v.scene),tx(LobbyWords.CHANGE),"lobby-scene-change") {
             over=null
             chooseScene {if(it!=v.scene)changeScene(r,it)}
             initialScene=v.scene
         }
         if(v.record.optBoolean("pin"))LobbyRow(tx(LobbyWords.PIN),tx(LobbyWords.PIN_LINE),v.record.str("pinCode").ifEmpty {tx(LobbyWords.PIN_ON)},"lobby-pin",null)
-        if(v.host && v.open && v.players>=2 && v.plan.empty.isEmpty())LobbyRow(tx(LobbyWords.SHUFFLE),null,tx(LobbyWords.SHUFFLE_GO),"lobby-shuffle") {
+        if(v.host && v.open && v.players>=2 && !v.race && v.plan.empty.isEmpty())LobbyRow(tx(LobbyWords.SHUFFLE),null,tx(LobbyWords.SHUFFLE_GO),"lobby-shuffle") {
             over=null
             toast=if(r.shuffleTeams())LobbyWords.SHUFFLED else LobbyWords.NO_SHUFFLE
         }
@@ -513,16 +563,12 @@ internal fun Game.pitchMenu(r:Pitch,door:LobbyDoor)=lobbyCard(r,phrases(LobbyWor
         }
     }
 }
-/** The owner's new scene: on the record first, then the pitch reads it. */
-private fun Game.changeScene(r:Pitch,scene:String)=runTask(false) {
-    try {
-        val record=api.send("pitch/${r.code}/scene","PUT",obj("scene" to scene)).getJSONObject("pitch")
-        if(pitch!==r)return@runTask
-        detail=record
-        r.askRecord()
-        toast=phrases("The scene is now {0}. The next game uses it.",sceneName(scene))
-    } catch(e:CancellationException) {throw e}
-    catch(e:Exception) {toast=if((e as? Refusal)?.payload?.str("error")=="not-owner")"Only the player who made this pitch can change its scene." else "Couldn't change the scene. Try again."}
+/** The host's new scene, for the next game here and the ones after. */
+private fun Game.changeScene(r:Pitch,scene:String) {
+    if(!r.playNext(KubbMode.KUBB,scene=scene)) {toast="Couldn't change the scene. Try again.";return}
+    pitchOptions=pitchOptions+("scene" to scene)
+    persist()
+    toast=phrases("The scene is now {0}. The next game uses it.",sceneName(scene))
 }
 private val gameChoices=mapOf("opening" to listOf("2-4-6","six"),"raising" to listOf("hand","auto"),
     "wind" to listOf("off","light","strong"),"togo" to listOf("on","off"),"stacking" to listOf("off","on"))
@@ -544,26 +590,30 @@ private fun Game.gameOptions(r:Pitch)=lobbyCard(r,phrases(LobbyWords.GAME)) {v->
             if(note!=null)Note(tx(note))
         } else Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {Copy(name,Modifier.weight(1f,false));Strong(tx(words(now)))}
     }
-    val most=v.ids.values.maxOf {it.size}
+    if(!v.race) {val most=v.ids.values.maxOf {it.size}
     row(tx(LobbyWords.SIDES),LobbySeats.SIDES.map {it.toString()},v.sides.toString(),off=LobbySeats.SIDES.filter {it<most}.map {it.toString()}.toSet(),
-        words={v.versus(it.toInt())}) {r.setSides(it.toInt())}
+        words={v.versus(it.toInt())}) {r.setSides(it.toInt())}}
+    // a mode's own option; the next pitch this player makes begins with it
+    if(v.mode==KubbMode.BASEBALL)row(tx("Innings"),(6..9).map {it.toString()},v.innings.toString(),words={it}) {
+        localGames?.innings=it.toInt()
+        r.edit("setOptions",ModePitch.options(it.toInt()))
+    }
+    if(r.many)row(tx("Bots"),KubbMode.LEVELS,v.botLevel) {
+        localGames?.pickComputers(it)
+        r.edit("setOptions",ModePitch.computers(it))
+    }
     // the empty side's level; a Kid match only where one is already on, to turn it off
     val computer=if(v.plan.empty.isNotEmpty())"empty" else if(v.kid)"kid" else null
-    for(key in LobbyWords.ORDER) {
+    if(!r.modePitch)for(key in LobbyWords.ORDER) {
         val now=v.options.str(key)
         if(key=="computer") {
             if(computer=="empty")row(tx(LobbyWords.EMPTY_SIDE),ranks,now) {set(key,it)}
             else if(computer=="kid")row(tx(LobbyWords.KID),listOf("off","on"),"on") {set(key,if(it=="on")"kid" else "club")}
-        } else if(r.unavailable(key,v.scene)==null && !(key=="togo" && v.kid && computer!=null))
+        } else if(!(key=="togo" && v.kid && computer!=null))
             row(tx(LobbyWords.ROWS.getValue(key)),gameChoices.getValue(key),now,LobbyWords.NOTES[key]?.get(now),
                 words={LobbyWords.VALUES[key]?.get(it) ?: it.title()}) {set(key,it)}
     }
-    // a newer setting this game cannot play, and why (docs/ENGINES.md)
-    for(row in r.newerRows(v.scene))Column {
-        Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {Copy(tx(row.label));Strong(tx(LobbyWords.NEWER_VALUE),color=Muted)}
-        Note(tx("Needs every player on version {0}.",r.newestVersion))
-    }
-    for((side,who) in v.ids)if(who.size>1)Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
+    if(!v.race)for((side,who) in v.ids)if(who.size>1)Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
         Label(tx("{0} plays as",v.word(side)))
         Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,Alignment.CenterVertically) {
             Heading(v.teamName(side),22,Modifier.weight(1f))

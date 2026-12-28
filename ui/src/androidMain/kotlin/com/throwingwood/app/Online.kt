@@ -47,7 +47,7 @@ internal const val PIN_PAD=true
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){allowed->
         if(allowed) {
             val fix=location.getProviders(true).mapNotNull {runCatching {location.getLastKnownLocation(it)}.getOrNull()}.maxByOrNull{it.time}
-            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else failed("Your location could not be found just now. Try again, or pick a town.")
+            if(fix!=null) got(obj("lat" to fix.latitude,"lon" to fix.longitude)) else failed("Your location couldn't be found just now. Try again, or pick a town.")
         } else failed("Allow approximate location, or pick a town.")
     }
     Act(tx("USE MY LOCATION"),"use-approximate-location",Modifier,LocalSkin.current.field){ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION)}
@@ -61,13 +61,12 @@ internal const val PIN_PAD=true
 internal fun Game.playTagged(replay:JSONObject)=runTask {
     try {watch(replay)} catch(_:EngineException) {error=NO_REPLAY_HERE}
 }
-/** The lobby: a Kubb pitch's fills the window, another mode's is a card in front of its scenery. */
+/** The lobby, one for every mode. */
 @Composable fun Lobby(g:Game) {
     g.revision
     val r=g.pitch ?: return
     val ctx=LocalContext.current
-    if(r.modePitch)ModeLobby(g,r) {ctx.share(it);false}
-    else KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.openPlayer(it)}) {FollowButton(g,r.code)})
+    KubbLobby(g,r,LobbyDoor({ctx.share("https://play.throwingwood.com/p/${r.code}")},{g.openPlayer(it)}) {FollowButton(g,r.code)})
 }
 fun Game.fetchReplay(code:String,n:Int?=null)=runTask {
     val data=api.replay(code,n,"any")

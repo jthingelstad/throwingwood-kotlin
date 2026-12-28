@@ -117,7 +117,7 @@ class RaceTest {
     /** While a race counts to GO the aim and the arc may be set, as on the web, and nothing is thrown. */
     @Test fun theAimIsSetBeforeGo()=EngineCatalog().use {release->
         for(mode in listOf(KubbMode.SPEED,KubbMode.MANY)) {
-            val engine=release.engine("4.1")
+            val engine=release.engine("4.3")
             val s=Session(engine)
             s.open(Session.Mode.BACKYARD,modeOptions(engine,mode,"Player","easy","club"))
             s.tick(.016)
@@ -148,5 +148,30 @@ class RaceTest {
             assertFalse(s.ready)
             assertTrue(s.between)
         }
+    }
+    /** King Race with [n] lanes, A..; [left] is what each has still to knock down. */
+    private fun crowd(vararg left:Int)=obj("kubbs" to 5,"phase" to "race","lanes" to JSONObject().also {all->
+        left.forEachIndexed {i,n->all.put(('A'+i).toString(),lane("left" to n))}})
+    @Test fun inACrowdTheFrontRunnerIsTheOneMeasuredAgainst() {
+        val v=crowd(4,5,2,3)
+        assertEquals(listOf("C","D","A","B"),Races.front(v))
+        assertEquals("C",Races.rival(v,"A"))
+        assertEquals("D",Races.rival(v,"C"),"the leader is measured against the next one")
+        // the engine's own order wins when it names everybody
+        assertEquals(listOf("B","A","D","C"),Races.front(v.also {it.put("order",JSONArray(listOf("B","A","D","C")))}))
+    }
+    @Test fun theOneWhoIsOutComesAfterEverybodyStillIn() {
+        val v=crowd(4,1,3).also {it.child("lanes").child("B").put("out","early").put("outAt",9_000)}
+        assertEquals(listOf("C","A","B"),Races.front(v))
+    }
+    @Test fun everybodyKeepsTheSameNeighbours() {
+        val v=crowd(5,5,5,5)
+        assertEquals("B",Races.neighbour(v,"A",1));assertEquals("D",Races.neighbour(v,"A",-1))
+        assertEquals("C",Races.neighbour(v,"A",2));assertNull(Races.neighbour(v,"A",-2),"nobody stands twice")
+        val three=crowd(5,5,5)
+        assertEquals("B",Races.neighbour(three,"A",1));assertEquals("C",Races.neighbour(three,"A",-1))
+        assertNull(Races.neighbour(three,"A",2))
+        val two=crowd(5,5)
+        assertEquals("B",Races.neighbour(two,"A",1));assertNull(Races.neighbour(two,"A",-1))
     }
 }

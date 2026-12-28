@@ -71,14 +71,14 @@ internal const val LOCKED="Finish a game of Kubb to open this mode."
 @Composable internal fun ModeGuide(mode:KubbMode) {
     val tx=LocalPhrases.current
     when(mode) {
-        KubbMode.SPEED -> Copy(tx("Race the other player down your own pitch: five kubbs, then the king."))
+        KubbMode.SPEED -> Copy(tx("A race to the king."))
         KubbMode.MANY -> {
             Copy(tx("Outlast seven bots. Three cracks and you’re out."))
             Copy(tx("Knock down kubbs to send them to a rival. Clear incoming kubbs before they crack your king."))
         }
         KubbMode.POWER -> {
             Copy(tx("Moves and balance may change."),color=Muted)
-            Copy(tx("Every kubb you topple earns power. Spend it on a move for your next baton."))
+            Copy(tx("Earn power. Spend it on moves."))
             Copy(tx("Every baton earns power. Kubbs earn more."))
         }
         KubbMode.BASEBALL -> BaseballGuide()
@@ -119,7 +119,7 @@ internal fun Game.racerName(side:String,tx:Phrases):String {
     val opponent=room.match.child("players").items(offer.side).firstOrNull()?.str("name")
         ?.ifBlank {null} ?: tx(if(offer.side=="A")"Team A" else "Team B")
     Column(Modifier.outline(Paper).padding(12.dp),Arrangement.spacedBy(8.dp)) {
-        Title(tx("{0} has not thrown for a week",opponent),20)
+        Title(tx("{0} hasn't thrown for a week",opponent),20)
         Copy(tx("You can keep waiting, or end the game now. It counts as a win for you, as if {0} had resigned.",opponent))
         Line {
             Quiet(tx("WAIT")){ due=false;room.waitForTurn(offer) }

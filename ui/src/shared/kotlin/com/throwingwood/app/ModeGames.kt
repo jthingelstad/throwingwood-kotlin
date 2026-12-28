@@ -136,7 +136,7 @@ internal fun Game.gameRows(home:HomeMode,tx:Phrases):List<GameRow> {
             here+=t.str("modeGameId")
             // what became of its chips, while they are not on the account
             val note=when {
-                t.optBoolean("refused") -> tx("This game could not be counted.")
+                t.optBoolean("refused") -> tx("This game couldn't be counted.")
                 sending(t.str("uuid")) -> tx("Counting your chips…")
                 t.str("modeGameId").isEmpty() && queued(t.str("uuid")) -> tx("Not sent yet. It goes by itself the next time you are here online.")
                 else -> ""
@@ -148,10 +148,10 @@ internal fun Game.gameRows(home:HomeMode,tx:Phrases):List<GameRow> {
         }
     }
     val others=modeOnline[home.id]?.takeIf {signed && it.owner==accountId}?.let {onlineRows(it,here,tx,
-        {code,mode->runTask {openInvitation(code,requireMode=mode)}},{g,mode->runTask {replayOnline(g,mode)}})}.orEmpty()
+        {code,mode->runTask {openInvitation(code)}},{g,mode->runTask {replayOnline(g,mode)}})}.orEmpty()
     return (own+others).sortedByDescending {it.at}
 }
-/** The games that wait for this player in the mode Home shows: the count on the Games tab. */
+/** The games that wait for this player in the mode Home shows: the count on the Pitches tab. */
 internal val Game.toFinish:Int get() {
     val mode=modeWithGames ?: return 0
     localGames?.revision
@@ -179,14 +179,14 @@ internal suspend fun Game.askGames(home:HomeMode) {
         var cursor=""
         // a game that waits for this player may have begun long before the last ones
         for(i in 0 until 5) {
-            val page=try {api.send("account/games?variant=${home.id}"+if(cursor.isEmpty())"" else "&cursor="+java.net.URLEncoder.encode(cursor,"UTF-8"))}
+            val page=try {api.read("account/games?variant=${home.id}"+if(cursor.isEmpty())"" else "&cursor="+java.net.URLEncoder.encode(cursor,"UTF-8"))}
                 catch(e:CancellationException) {throw e} catch(e:Exception) {if(i==0)throw e else break}
             games+=page.items("games")
             val next=if(page.isNull("next"))"" else page.str("next")
             if(next.isEmpty() || next==cursor)break
             cursor=next
         }
-        val pitches=try {api.send("account/pitches?variant=${home.id}").items("pitches")}
+        val pitches=try {api.read(HomeAnswers.PITCHES).items("pitches")}
             catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList()}
         if(owner==accountId)modeOnline[home.id]=ModeOnline(owner,games,pitches)
     } catch(e:CancellationException) {throw e} catch(_:Exception) { /* asked again the next time */ }
@@ -206,7 +206,6 @@ internal suspend fun Game.askGames(home:HomeMode) {
     val tx=LocalPhrases.current
     val rows=g.gameRows(mode,tx)
     Column(modifier.widthIn(max=640.dp).fillMaxWidth()) {
-        PopTitle(tx("Games"),44)
         if(rows.isEmpty())Column(Modifier.padding(top=24.dp),Arrangement.spacedBy(16.dp)) {
             Copy(tx("No games of {0} yet.",mode.title),size=17)
             BigGo(tx(mode.go),"games-play",enabled=!g.busy && g.offer(mode)==Offer.OPEN) {g.playHome(mode)}

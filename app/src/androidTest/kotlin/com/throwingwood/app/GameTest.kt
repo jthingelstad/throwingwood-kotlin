@@ -14,6 +14,11 @@ class GameTest {
     private val app=InstrumentationRegistry.getInstrumentation().targetContext
     private fun Session.throwOnce() {
         check(ready) {kind}
+        if(togoCounts) {
+            throwToGo()
+            repeat(320) {if(busy) tick(.08)}
+            return
+        }
         val d=state.child("dial")
         val power=(d.num("powerHi")+d.num("powerLo"))/2
         tap(10.0)
@@ -51,7 +56,7 @@ class GameTest {
             assertEquals(true,s.lessonResult)
             val setup=baseballOptions("Brave Birch","easy","beginner",6).put("seed",7)
             s.open(Session.Mode.BACKYARD,setup,"easy")
-            s.tap(20.0);s.tap(21.485);s.tap(22.069);s.settle()
+            s.throwToGo(20.0);s.settle()
             assertEquals("variant",s.kind)
             s.act(obj("type" to "variant","act" to "choose","bat" to "last"))
             assertTrue(s.isCpu)
@@ -123,7 +128,7 @@ class GameTest {
                 override fun put(key:String,value:String?) {values[key]=value}
             }
             val api=Transport(Endpoints.debug,memory,"3.2.0")
-            val id=api.send("pitches","POST",obj("quick" to true,"name" to JSONObject.NULL,"scene" to "day")).child("pitch").str("code")
+            val id=api.send("pitches","POST",obj("quick" to true,"any" to true,"name" to JSONObject.NULL)).child("pitch").str("code")
             val e=Engine(app.assets)
             val s=Session(e)
             val r=Pitch(api,e,this,id,false,"Giddy Ginkgo","standard","",true)
@@ -131,9 +136,8 @@ class GameTest {
             val watch=Pitch(api,other,this,id,true,"Player 2","standard","",false)
             var loaded=false
             r.installed={s.open(Session.Mode.ONLINE);loaded=true}
-            s.commit=r::act
+            s.commit={a,after->r.act(a,after.str("hash"))}
             s.gate=r::permission
-            s.held=r::remember
             suspend fun waitFor(label:String,condition:()->Boolean) {
                 repeat(120) { if(condition()) return; delay(50) }
                 error("$label: ${r.status} ${r.n} ${r.seq} ${r.mine} ${watch.status} ${watch.n} ${watch.seq}")

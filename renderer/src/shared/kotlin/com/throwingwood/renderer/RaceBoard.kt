@@ -44,6 +44,8 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     private var crackedAt=-1_000_000L
 
     val many get()=view.isMany
+    /** More than two in it: each lane has a colour of its own. */
+    val led get()=many || view.isCrowd
     /** The numbers over the sent kubbs, as [pieces] last gave them. */
     var sent=listOf<Sent>()
         private set
@@ -79,9 +81,9 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
         see()
     }
     /** Who plays on the pitch [n] to your right (-1: to your left), or null. 0 is the one watched, or null for your own. */
-    fun rival(n:Int)=if(!many)view.laneIds().firstOrNull {it!=me}.takeIf {n==1} else if(n==0)me.takeIf {watch} else if(abs(n)==1)pair.getOrNull(if(n==1)1 else 0) else null
+    fun rival(n:Int)=if(n==0)me.takeIf {watch} else if(!many)Races.neighbour(view,me,n) else if(abs(n)==1)pair.getOrNull(if(n==1)1 else 0) else null
     internal fun sentColour(kubb:String)=senders[kubb]?.let(::colour)
-    fun colour(id:String)=Races.colour(view,id,if(view.isMany)own else me)
+    fun colour(id:String)=Races.colour(view,id,if(led)own else me)
 
     // ---------- your own field
 
@@ -131,7 +133,7 @@ class RaceBoard(private val ask:(String,Double)->JSONObject) {
     private fun height(fall:Double)=if(reduced)0.0 else FROM*(1-fall*fall)
     /** The pieces as Kubb 99 shows them: a sent kubb in its sender's colour, in the air until it lands. */
     fun pieces(items:List<JSONObject>):List<JSONObject> {
-        if(!many)return items
+        if(!many)return if(watch)stand(me) ?: items else items
         val field=view.lane(me).items("field")
         // a lane that is watched: its throws are flown as those on the pitches beside it
         if(watch) {

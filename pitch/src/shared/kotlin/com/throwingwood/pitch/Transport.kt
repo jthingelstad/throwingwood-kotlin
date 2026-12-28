@@ -80,6 +80,9 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
         http.dispatcher.cancelAll()
     }
     private fun request(url: String) = Request.Builder().url(url).header("User-Agent","ThrowingWood/$version ($client)")
+    /** Home's one call and what it answered; [read] asks it before the api. */
+    val home=HomeAnswers({owner}) {send(it)}
+    suspend fun read(path:String)=home.read(path)
     suspend fun send(path: String, method: String="GET", body: JSONObject?=null,
                      expectedSteamTag: String?=null): JSONObject =
         withContext(Dispatchers.IO) {
@@ -117,9 +120,10 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                         session=if (login) "$name=${new!!.value}" else null
                         vault.put("account",session)
                         keepOwner(if (login) result.child("account").str("id") else "")
-                    } else if (res.isSuccessful && path=="account" && method=="GET") result.child("account").str("id")
+                    } else if (res.isSuccessful && (path=="account" || path==HomeAnswers.HOME) && method=="GET") result.child("account").str("id")
                         .takeIf { it.isNotBlank() }?.let(::keepOwner)
                 }
+                if (method!="GET" && !HomeAnswers.quiet(path)) home.forget()
                 if (!res.isSuccessful) throw Refusal(res.code,result)
                 result
             }

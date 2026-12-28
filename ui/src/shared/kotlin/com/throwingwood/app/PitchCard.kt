@@ -127,9 +127,9 @@ internal fun Game.loadPitch(c:PitchOpen,again:Boolean=false)=runTask(false) {
     c.follows=null
     if(c.record?.optBoolean("quick")!=false)return@runTask
     // either may fail, and the card is drawn from the record
-    try {c.players=api.send("pitch/${c.code}/players?sort=games")} catch(e:CancellationException) {throw e} catch(_:Exception) {}
+    try {c.players=api.send("pitch/${c.code}/players?$ANY_MODE&sort=games")} catch(e:CancellationException) {throw e} catch(_:Exception) {}
     if(signed)try {
-        c.follows=api.send("account/watch").items("watching").any {it.str("code")==c.code && !it.optBoolean("auto")}
+        c.follows=api.send("account/watch?$ANY_MODE").items("watching").any {it.str("code")==c.code && !it.optBoolean("auto")}
     } catch(e:CancellationException) {throw e} catch(_:Exception) {}
 }
 /** The page [r] is on now: its lobby, its match or the end of it. */
@@ -151,7 +151,7 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
     runTask(false) {
         try {
             val cursor=if(all.next.isEmpty())"" else "&cursor="+java.net.URLEncoder.encode(all.next,"UTF-8")
-            val got=api.send("pitch/${c.code}/players?sort=${all.sort}$cursor")
+            val got=api.send("pitch/${c.code}/players?$ANY_MODE&sort=${all.sort}$cursor")
             if(ask!=all.asked)return@runTask
             all.rows+=got.items("players");all.next=got.str("next");all.total=got.optInt("total");all.said=""
         } catch(e:CancellationException) {throw e}
@@ -260,12 +260,12 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
     // another mode's pitch asks for an app that has the mode
     val variant=!p.isNull("variant")
     val mode=if(variant)KubbMode.of(p.str("variant"),p.str("game")) else KubbMode.KUBB
-    val old=variant && (mode==null || g.localGames==null || !mode.validRecord(p))
+    val old=variant && (mode==null || g.localGames==null)
     CardPage({
         Bar(tx("Pitch"),tx("DONE"),"pitch-card-done") {g.back()}
         PitchTop(g,c,p,desk)
         if(faded)Column(Modifier.fillMaxWidth().outline(WoodFill,8).padding(12.dp),Arrangement.spacedBy(4.dp)) {
-            Heading(tx("This pitch has faded."),22);Copy(tx(c.said.takeIf {it!=LOADING} ?: "Nobody played here for 90 days."))
+            Heading(tx("This pitch is closed."),22);Copy(tx(c.said.takeIf {it!=LOADING} ?: "Closed after 90 days with no games."))
         }
     },if(faded && !mine || c.code.isEmpty() || old)null else {{
         if(faded)FootButton(tx("OPEN AGAIN"),"pitch-card-reopen",enabled=!c.busy) {g.openAgain(c)}
@@ -307,15 +307,14 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
 /** The scene, the name and what the pitch is; its tag and SHARE; its games. */
 @Composable private fun PitchTop(g:Game,c:PitchOpen,p:JSONObject,desk:PitchDesk) {
     val tx=LocalPhrases.current
-    val scene=p.str("scene","day")
     val quick=p.optBoolean("quick")
     Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(14.dp),Alignment.CenterVertically) {
-        SceneArt(scene,Modifier.size(84.dp,58.dp).outline(Mint,6,2))
+        PlaceArt(picture(p),Modifier.size(84.dp,58.dp).outline(Mint,6,2))
         Column(Modifier.weight(1f),Arrangement.spacedBy(2.dp)) {
             Heading(p.str("name").ifEmpty {p.str("tag").ifEmpty {tx(if(quick)LobbyWords.QUICK else "Pitch")}},30,Modifier.semantics {heading()})
             Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                Copy(listOfNotNull(g.sceneName(scene),if(quick)tx(LobbyWords.QUICK) else when(p.str("mode")) {
-                    "invite"->tx("Invite");"open"->tx("Open");"nearby"->tx("Nearby");else->null}).joinToString(" · ")+if(p.optBoolean("pin"))" ·" else "",color=Muted,size=14)
+                Copy((if(quick)tx(LobbyWords.QUICK) else when(p.str("mode")) {
+                    "invite"->tx("Invite");"open"->tx("Open");"nearby"->tx("Nearby");else->""})+if(p.optBoolean("pin"))" ·" else "",color=Muted,size=14)
                 if(p.optBoolean("pin")) {Drawing(LOCK,13.dp,Muted,2.5f);Copy(tx("PIN"),color=Muted,size=14)}
             }
         }
@@ -334,6 +333,15 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
         Strong(tx.games(p.optInt("games")),size=15)
         Copy(rest.joinToString("") {" · $it"})
     }
+    val modes=modesPlayed(p,tx)
+    if(modes.isNotEmpty())Copy(modes,color=Muted,size=14)
+}
+/** "Kubb 12 · Speed Kubb 5": the modes played there and how many games of each, the most first; empty while
+ *  only Kubb has been, whose count is the pitch's own (the web's pitchModes). */
+internal fun modesPlayed(p:JSONObject,tx:Phrases):String {
+    val counts=p.child("modes")
+    val played=HomeMode.entries.filter {counts.optInt(it.id)>0}.sortedByDescending {counts.optInt(it.id)}
+    return if(played.size>1 || played.singleOrNull().let {it!=null && it!=HomeMode.KUBB})played.joinToString(" · ") {tx(it.title)+" "+tx.count(counts.optInt(it.id))} else ""
 }
 /** SHARE, which says so for a moment when the link was only copied. */
 @Composable private fun ShareWord(desk:PitchDesk,url:String) {
@@ -345,7 +353,7 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
 @Composable private fun Band(words:String,note:String,said:String,act:(@Composable ()->Unit)?)=
     Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
         Column(Modifier.weight(1f),Arrangement.spacedBy(2.dp)) {
-            Strong(words,size=15);Copy(note,color=Muted,size=14);Said(said,0.dp)
+            Strong(words,size=15);if(note.isNotEmpty())Copy(note,color=Muted,size=14);Said(said,0.dp)
         }
         act?.invoke()
     }
@@ -362,7 +370,7 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
                     c.busy=true;c.followSaid=""
                     g.runTask(false) {
                         try {
-                            g.api.send("account/watch/${c.code}",if(follows)"DELETE" else "PUT")
+                            g.api.send("account/watch/${c.code}?$ANY_MODE",if(follows)"DELETE" else "PUT")
                             c.follows=!follows;g.pitchCards.stale=true
                             if(!follows) {
                                 g.counts.add(Counts.Event.FOLLOWED)
@@ -376,27 +384,20 @@ private fun Game.askPlayed(c:PitchOpen,all:PlayedHere,reset:Boolean) {
         }
     }
 }
-/** The owner's: the scene, the PIN, what is fixed, and pulling up stakes. */
+/** The owner's: the PIN, what is fixed, and deleting it. */
 @Composable private fun OwnerBand(g:Game,c:PitchOpen,p:JSONObject) {
     val tx=LocalPhrases.current
     Column(Modifier.padding(top=8.dp).fillMaxWidth()) {
         Rule(Ink,3)
         Column(Modifier.fillMaxWidth().background(WoodFill).padding(18.dp,12.dp,18.dp,16.dp),Arrangement.spacedBy(10.dp)) {
             Kicker(tx("You made this pitch"),color=Ink)
-            if(!p.optBoolean("quick") && p.long("made")>0)Band(tx("Scene: {0}",g.sceneName(p.str("scene","day"))),
-                tx("A new scene starts with the next game."),c.sceneSaid) {
-                FootButton(tx(LobbyWords.CHANGE_SCENE),"pitch-card-scene",go=false,enabled=!c.busy) {
-                    g.chooseScene {if(it!=p.str("scene"))g.newScene(c,it)}
-                    g.initialScene=p.str("scene","day")
-                }
-            }
             if(p.str("pinCode").isNotEmpty())Band(tx("PIN {0}",p.str("pinCode")),tx("Only you see it."),"",null)
-            Copy(tx("Who can find it and the PIN were set when you made it. A pitch fades after 90 days without a game."),color=Muted,size=14)
-            Quiet(tx("PULL UP STAKES"),"pitch-card-stakes",enabled=!c.busy) {
+            Copy(tx("You can't change who can join or the PIN. It closes after 90 days with no games."),color=Muted,size=14)
+            Quiet(tx("DELETE PITCH"),"pitch-card-stakes",enabled=!c.busy) {
                 val n=p.optInt("games")
-                g.ask(tx("Pull up stakes at {0}?",p.label(tx)),listOf(tx("The pitch, its link and its tag stop working. Nobody can join or watch."),
+                g.ask(tx("Delete {0}?",p.label(tx)),listOf(tx("The pitch, its link and its tag stop working. Nobody can join or watch."),
                     if(n==1)tx("The 1 game played here stays in each player's game log.") else if(n>0)tx("The {0} games played here stay in each player's game log.",tx.count(n))
-                    else tx("Nothing is lost from anyone's game log.")),tx("PULL UP STAKES"),"stakes") {g.pullStakes(c)}
+                    else tx("Nothing is lost from anyone's game log.")),tx("DELETE PITCH"),"stakes") {g.pullStakes(c)}
             }
         }
     }
@@ -417,22 +418,15 @@ private fun PitchOpen.take(p:JSONObject) {
     for(k in p.keys())now.put(k,p.get(k))
     record=now
 }
-private fun Game.newScene(c:PitchOpen,scene:String)=change(c,{
-    c.sceneSaid=if(it?.payload?.str("error")=="not-owner")"Only the player who made this pitch can change its scene." else "Couldn't change the scene. Try again."
-}) {
-    c.take(obj("scene" to api.send("pitch/${c.code}/scene","PUT",obj("scene" to scene)).child("pitch").str("scene",scene)))
-    c.sceneSaid=phrases("The scene is now {0}. The next game uses it.",sceneName(checkNotNull(c.record).str("scene")))
-    if(pitch?.code==c.code) {detail=checkNotNull(c.record);pitch?.askRecord()}
-}
 private fun Game.pullStakes(c:PitchOpen)=change(c,{
-    toast=if(it?.payload?.str("error")=="not-owner")"Only the player who made this pitch can pull up stakes." else "Couldn't pull up stakes. Try again."
+    toast=if(it?.payload?.str("error")=="not-owner")"Only the player who made this pitch can delete it." else "Couldn't delete the pitch. Try again."
 }) {
     api.send("pitch/${c.code}","DELETE")
-    c.said="You pulled up stakes. Its games stay in each player's game log."
+    c.said="Pitch deleted. Its games stay in each player's game log."
     c.take(obj("faded" to System.currentTimeMillis()))
 }
 private fun Game.openAgain(c:PitchOpen)=change(c,{c.said="Couldn't open it again. Try again."}) {
-    val p=api.send("pitch/${c.code}/open-again","POST").child("pitch")
+    val p=api.send("pitch/${c.code}/open-again?$ANY_MODE","POST").child("pitch")
     c.take(p.put("faded",JSONObject.NULL))
     c.said=LOADING
 }
@@ -551,7 +545,7 @@ private fun Modifier.bleed(by:Dp)=layout {inside,room->
     val rows=remember(p,g.definitions) {theirBadges(g.definitions,p)}
     val had=newestBadges(rows)
     Part(tx("Badges"),if(had.isEmpty())null else tx("{0} · newest first",tx.count(had.size)),first=true) {
-        if(had.isEmpty())Copy(tx("No badges yet. Every game counts toward one."),color=Muted)
+        if(had.isEmpty())Copy(tx("No badges yet."),color=Muted)
         else Row(Modifier.bleed(18.dp).horizontalScroll(rememberScrollState()).padding(18.dp,4.dp,18.dp,8.dp),Arrangement.spacedBy(12.dp)) {
             for(b in had.take(8)) {
                 val level=if(b.steps.size==1)tx.level("one") else tx.level(b.steps[b.level-1])

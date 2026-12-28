@@ -18,7 +18,7 @@ class WordsContractTest {
 
     /** The web's key, then this app's word. */
     private val plain=mapOf(
-        "sit" to LobbyWords.SIT, "tapSeat" to LobbyWords.TAP_SEAT, "hostStarts" to LobbyWords.HOST_STARTS,
+        "sit" to LobbyWords.SIT, "fills" to LobbyWords.BOTS_FILL, "hostStarts" to LobbyWords.HOST_STARTS,
         "quick" to LobbyWords.QUICK, "quickLine" to LobbyWords.QUICK_LINE, "changeScene" to LobbyWords.CHANGE_SCENE,
         "sides" to LobbyWords.SIDES, "game" to LobbyWords.GAME,
         "watching" to PitchSocial.WATCHING, "watchYou" to PitchSocial.WATCH_YOU, "throwLocked" to PitchSocial.THROW_LOCKED,
@@ -26,7 +26,7 @@ class WordsContractTest {
 "followQuiet" to PitchSocial.FOLLOW_QUIET,
         "unfollowed" to PitchSocial.UNFOLLOWED, "followTooMany" to PitchSocial.FOLLOW_TOO_MANY,
         "followPin" to PitchSocial.FOLLOW_PIN, "followOff" to PitchSocial.FOLLOW_OFF,
-        "followFailed" to PitchSocial.FOLLOW_FAILED, "newerValue" to LobbyWords.NEWER_VALUE,
+        "followFailed" to PitchSocial.FOLLOW_FAILED,
         "away" to LobbyWords.AWAY, "back" to LobbyWords.BACK, "bot" to LobbyWords.BOT, "card" to LobbyWords.CARD,
         "cardLine" to LobbyWords.CARD_LINE, "change" to LobbyWords.CHANGE, "done" to LobbyWords.DONE, "edit" to LobbyWords.EDIT, "fill" to LobbyWords.FILL, "fillTitle" to LobbyWords.FILL_TITLE, "guest" to LobbyWords.GUEST,
         "host" to LobbyWords.HOST, "house" to LobbyWords.HOUSE, "level" to LobbyWords.LEVEL, "menu" to LobbyWords.MENU, "noProfile" to LobbyWords.NO_PROFILE, "noShuffle" to LobbyWords.NO_SHUFFLE, "options" to LobbyWords.OPTIONS, "optionsSub" to LobbyWords.OPTIONS_SUB, "optionsTitle" to LobbyWords.GAME, "orBot" to LobbyWords.OR_BOT, "pin" to LobbyWords.PIN, "pinLine" to LobbyWords.PIN_LINE, "pinOn" to LobbyWords.PIN_ON,
@@ -42,7 +42,8 @@ class WordsContractTest {
             "moveTo","openSeats","optionsLine","setBy","shareLine","starts","teamName","watchingTitle","withSide","readyCount","sidesChoice"),
         "the web's line sends a player to the browser's site settings; an app's to its own notification " +
             "settings (PitchSocial.FOLLOW_DENIED, as the iPhone's)" to setOf("followDenied","followNoPush"),
-        "checked below" to setOf("line","modes","notes","rows","values","throwLine","newerNote","newerOff"),
+        "checked below" to setOf("line","modes","notes","rows","values","throwLine"),
+        "everyone on a pitch plays the one engine this app carries" to setOf("newerValue","newerNote","newerOff"),
     )
 
     /** Rows newer than the contract vendored at `WEB`: none while `WEB` is current. */
@@ -100,23 +101,6 @@ class WordsContractTest {
             val c=cases.getJSONObject(i)
             assertEquals(c.getString("text"),PitchSocial.throwLine(c.getJSONArray("args").getString(0)))
         }
-    }
-
-    /** A setting the pitch's engine lacks (docs/ENGINES.md): its note and the line while one is on. */
-    @Test fun theNewerSettingWordsAreTheWebs() {
-        assertEquals(lobby.getString("newerValue"),LobbyWords.NEWER_VALUE)
-        val note=lobby.getJSONObject("newerNote").getJSONArray("cases")
-        for (i in 0 until note.length()) note.getJSONObject(i).let { c ->
-            assertEquals(c.getString("text"),LobbyWords.newerNote(c.getJSONArray("args").getString(0)))
-        }
-        val off=lobby.getJSONObject("newerOff").getJSONArray("cases")
-        assertTrue(off.length()>=2)
-        for (i in 0 until off.length()) off.getJSONObject(i).let { c ->
-            val names=c.getJSONArray("args").getJSONArray(0).let { a -> (0 until a.length()).map { a.getString(it) } }
-            assertEquals(c.getString("text"),LobbyWords.newerOff(names))
-        }
-        assertEquals("A, B and C are off for this game: not every player has the newest Throwing Wood.",
-            LobbyWords.newerOff(listOf("A","B","C")))
     }
 
     @Test fun theAccountInUseWordsAreTheWebs() {

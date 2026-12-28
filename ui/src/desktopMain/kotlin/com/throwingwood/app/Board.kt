@@ -142,6 +142,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
                 s.changed()
             }
             if(s.stroke.phase!=TimedThrow.Phase.THROW) arm=s.stroke.arm(time)
+            g.attempt { s.togoStep(time) }
             if(s.wantsFrame) g.attempt { s.tick(dt) }
             if(s.wantsFrame || !s.reduced) frame++
         }
@@ -241,6 +242,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
     PowerHud(g)
     BaseballOver(g)
     RaceHud(g)
+    TogoCountView(g)
     ReplayEnd(g)
 }
 

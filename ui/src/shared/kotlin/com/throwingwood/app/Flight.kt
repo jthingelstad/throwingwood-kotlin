@@ -86,7 +86,7 @@ fun opened(r:org.json.JSONObject,tx:Phrases,name:(String)->String):Pair<String,S
     }) else tx("{0} goes first",name(r.str("first"))).uppercase(tx.locale)
     fun near(k:String):String {
         val x=r.child(k)
-        return if(x.optBoolean("toppled"))tx("{0} hit the king",name(k)) else if(x.has("mm"))name(k)+" "+tx.decimal(x.num("mm")/1000,2)+"\u00a0m" else name(k)
+        return if(x.optBoolean("missed"))tx("{0} missed",name(k)) else if(x.optBoolean("toppled"))tx("{0} hit the king",name(k)) else if(x.has("mm"))name(k)+" "+tx.decimal(x.num("mm")/1000,2)+"\u00a0m" else name(k)
     }
     return flag to near("A")+" · "+near("B")
 }

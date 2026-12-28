@@ -26,9 +26,9 @@ import kotlin.math.*
 // SEND FEEDBACK, the web's src/ui/report.ts and src/ui/paint.ts: what it is about, one or two answers, and the
 // pitch as it stood to paint on, sent with the game as it was when the card opened.
 
-private const val WITH_THROW="This sends what you typed with this game as it stands (its options, names and throws), so the throw can be played again and tested. It is kept privately and not published."
-private const val WITH_GAME="This sends what you typed with this game as it stands (its options, names and throws). It is kept privately and not published."
-private const val WITHOUT_GAME="This sends what you typed, your language and the game's version. It is kept privately and not published."
+private const val WITH_THROW="This sends your note and this game, names included. It stays private."
+private const val WITH_GAME="This sends your note and this game, names included. It stays private."
+private const val WITHOUT_GAME="This sends your note, your language and the game's version. It stays private."
 
 /** The game as it stands now, for a report. Read once, when the card opens. */
 internal fun Game.report(window:IntSize,density:Float):GameReport {
@@ -78,7 +78,6 @@ internal fun Game.report(window:IntSize,density:Float):GameReport {
             Field(tx("What should have happened?"),should,3) {if(open)should=GameReport.clip(it,GameReport.CHARS)}
         } else {
             Field(tx("What would you like to tell us?"),text,4) {if(open)text=GameReport.clip(it,GameReport.FEEDBACK_CHARS)}
-            Copy(tx("A problem, an idea, something you liked or did not. Anything."),size=14)
         }
         if(pad!=null)PaintPicture(pad,open)
         Copy(tx(if(kind=="throw")WITH_THROW else if(board)WITH_GAME else WITHOUT_GAME),color=Muted,size=14)
@@ -104,8 +103,8 @@ internal fun Game.report(window:IntSize,density:Float):GameReport {
                         said=when((e as? Refusal)?.payload?.str("code")) {
                             "too-many" -> "Too many sent at once. Try again in a moment."
                             "too-big" -> "That is too long to send."
-                            null -> "The server could not be reached."
-                            else -> "That did not work. Try again in a moment."
+                            null -> "The server couldn't be reached."
+                            else -> "That didn't work. Try again."
                         }
                     } finally {sending=false}
                 }
