@@ -27,8 +27,8 @@ class DroppedThrowTest {
         return games
     }
     private suspend fun PlayedPitch.ready():Game {
-        until("one may throw") {games.count {it.session.ready}==1}
-        return games.single {it.session.ready}
+        until("one may throw") {games.count(::mayThrow)==1}
+        return games.single(::mayThrow)
     }
     private fun Game.throwNow(at:Double) {
         val dial=session.state.child("dial");val t=dial.optJSONObject("timing") ?: JSONObject()

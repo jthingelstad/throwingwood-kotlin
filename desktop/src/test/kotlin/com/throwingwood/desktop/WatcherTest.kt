@@ -39,8 +39,8 @@ class WatcherTest {
                 for(g in watchers)p.lag(g.pitch!!.you)
                 val throws=4
                 for(n in 1..throws) {
-                    p.until("ready $n") {seated.count {it.session.ready}==1}
-                    val g=seated.single {it.session.ready}
+                    p.until("ready $n") {seated.count(p::mayThrow)==1}
+                    val g=seated.single(p::mayThrow)
                     val dial=g.session.state.child("dial");val t=dial.optJSONObject("timing") ?: JSONObject()
                     val back=(dial.num("powerHi")+dial.num("powerLo"))/2;val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
                     val power=n*10+back/t.num("descent",90.0)
