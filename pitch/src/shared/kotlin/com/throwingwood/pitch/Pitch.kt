@@ -41,6 +41,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     fun sit() {if(modePitch) {fillSeat();update()}}
     /** They had a place of their own here already, or were given one: from then on it is theirs to take or leave. */
     private var placed=false
+    /** The version of the document the place by itself was asked on: once on each, until it is given. */
+    private var seating=-1
     /** The game on the pitch became another, chosen by the host: the board and the lobby follow it. */
     var onGame:(KubbMode)->Unit={}
     private var playing:KubbMode?=null
@@ -922,7 +924,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             if(!validRoom())return stop(ModePitch.UPDATE)
             val m=f.optJSONObject("match")
             m?.optInt("n")?.takeIf { it>0 }?.let { matchN=it }
-            sent=null
+            sent=null;seating=-1
+            // another game came while the line was down: it is followed before its match is opened
+            followGame()
             if(m==null || n==0) {
                 head=obj(); own.clear(); held=true
             } else if(held && !m.optBoolean("full",true) && m.optInt("n")==n) {
@@ -937,7 +941,6 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if(start.optInt("n")!=n)start=obj("n" to n,"h0" to m.opt("h0"),"meta" to m.opt("meta"))
                 install(m.str("snap"))
             }
-            followGame()
             // a PLAY AGAIN asked while this host was away is answered on its return
             if (n==0) checkAgain()
             lobbyChanged()
@@ -992,7 +995,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             }
             "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null
                 if(!validRoom())return stop(ModePitch.UPDATE)
-                status="The pitch changed. Try again."
+                // a place taken by itself is asked again on the new document, with nothing said
+                if(seating<0)status="The pitch changed. Try again."
             }
             "refused" -> {
                 own.find {it.id==f.str("id")}?.let {refuse(it,f)}
@@ -1108,19 +1112,19 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** Whoever comes to play a mode's game has a place on the side with fewer people, the first when level, once a
      *  visit; from then on it is theirs to change. The one who made the pitch sets its options in the same write. */
     private fun fillSeat() {
-        if(observer || !modePitch || !canWrite || n!=0 || welcoming() || placed)return
+        if(observer || !modePitch || !canWrite || n!=0 || welcoming() || placed || seating==version)return
         if(!modeAccess()) { status=ModePitch.PAUSED;return }
         val lobby=call("lobbyOf",obj("doc" to doc)) as? JSONObject ?: return
         val teams=lobby.child("teams")
         val a=teams.ids("A");val b=teams.ids("B")
-        placed=true
-        if(member in a || member in b)return
+        if(member in a || member in b) { placed=true;seating=-1;return }
         val side=if(b.size<a.size)"B" else "A"
         if((if(side=="A")a else b).size>=ModePitch.SEATS)return
         var next=call("joinTeam",obj("doc" to doc,"id" to member,"side" to side)) as? JSONObject ?: return
         if(mine && lobby.optInt("n")==0)invite?.options(mode)?.let {
             next=call("setOptions",it.put("doc",next)) as? JSONObject ?: next
         }
+        seating=version
         write(obj("t" to "set","base" to version,"doc" to next))
     }
 

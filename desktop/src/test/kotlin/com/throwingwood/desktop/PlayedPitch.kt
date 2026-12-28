@@ -120,6 +120,8 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
     @Volatile var awayMs=30_000L
     /** The next action is refused for this. */
     @Volatile var refuseNext:String?=null
+    /** Somebody else's write comes just before the next one of the lobby. */
+    @Volatile var beatNext=false
     /** The next start is refused for this. */
     @Volatile var refuseStart:String?=null
     /** The next action is stored and its answer lost with the line. */
@@ -221,6 +223,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
         when(t) {
             "me" -> {merge(me,f.child("me"));tell(memberFrame(me))}
             "set" -> {
+                if(beatNext) {beatNext=false;v++;by="else"}
                 if(f.optInt("base",-1)!=v)return no().let {}
                 write()
                 val ok=ok()
