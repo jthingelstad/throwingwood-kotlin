@@ -71,6 +71,17 @@ class ManyPitchTest {
         delay(200)
         assertEquals(1,ModePitch.racers(doc).size)
     }
+    /** A side is tapped just as somebody else's change lands: it is taken all the same, with no "Try again". */
+    @Test fun aSideTappedAsTheLobbyChangesIsTaken()=shared(PlayedPitch()) {
+        val host=player("a","Lucky Larch");host.openInvitation(code)
+        val late=player("b","Kind Kapok");late.openInvitation(code)
+        until("here") {listOf(host,late).all {it.pitch?.canWrite==true} && members.size==2}
+        val you=late.pitch!!.you
+        beatNext=true
+        late.pitch!!.edit("joinTeam",obj("id" to you,"side" to "B"))
+        until("taken") {!beatNext && late.pitch!!.canWrite && you in doc.child("teams").strings("B")}
+        assertEquals("",late.pitch!!.status)
+    }
     /** Another game was picked and begun while somebody's line was down: they come back to its board, not the lobby. */
     @Test fun aNewGameBegunWhileAwayIsOpenedOnReturn()=shared(PlayedPitch("baseball")) {
         val host=player("a","Lucky Larch");host.openInvitation(code)
