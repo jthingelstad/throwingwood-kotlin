@@ -127,7 +127,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                 if (!res.isSuccessful) throw Refusal(res.code,result)
                 result
             }
-        }
+        }.also { if (path=="account/language") it.optJSONObject("account")?.let { saved -> home.language(saved) } }
     /** A pitch's kept replay, or match [n]'s (API.md "replay": GET `?pitch=<code>&n=<match>`). */
     suspend fun replay(code: String, n: Int? = null, variant:String?=null): JSONObject {
         require(validCode(code))

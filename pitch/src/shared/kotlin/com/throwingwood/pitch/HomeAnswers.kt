@@ -25,6 +25,11 @@ class HomeAnswers(private val owner:()->String,private val now:()->Long={System.
 
     /** Something was written, or paid: what is kept may be from before it. */
     fun forget() {writes.incrementAndGet()}
+    /** The languages just saved, put in the kept account: nothing else Home shows changed, so it is not asked again. */
+    suspend fun language(saved:JSONObject)=turn.withLock {
+        val account=kept[ACCOUNT]?.optJSONObject("account")?.takeIf {it.optString("id")==saved.optString("id")} ?: return@withLock
+        for(key in listOf("language","deviceLanguage"))account.put(key,saved.opt(key) ?: JSONObject.NULL)
+    }
     /** What `GET` [path] answers, from Home's answer while that is fresh. */
     suspend fun read(path:String):JSONObject {
         if(path !in PARTS)return ask(path)
