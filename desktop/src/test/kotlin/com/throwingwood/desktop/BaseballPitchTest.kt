@@ -245,7 +245,7 @@ class BaseballPitchTest {
                 suspend fun lag() {
                     // a legal throw-off may tie: then both throw again
                     for(round in 0..5) {
-                        p.until("both may throw") {a.session.ready && b.session.ready}
+                        p.until("both may throw") {p.mayThrow(a) && p.mayThrow(b)}
                         for((i,g) in listOf(a,b).withIndex()) {
                             val dial=g.session.state.child("dial").child("timing")
                             val back=dial.num("back");val power=clock+back/dial.num("descent")

@@ -40,8 +40,8 @@ class GuestTest {
                 // one at a time from here on, each throw checked by the pitch
                 var clock=10.0
                 repeat(3) {
-                    p.until("one may throw") {games.count {it.session.ready}==1}
-                    val g=games.single {it.session.ready};val seq=p.seq
+                    p.until("one may throw") {games.count(p::mayThrow)==1}
+                    val g=games.single(p::mayThrow);val seq=p.seq
                     val dial=g.session.state.child("dial")
                     val back=(dial.num("powerHi")+dial.num("powerLo"))/2;val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
                     val t=dial.optJSONObject("timing") ?: JSONObject()

@@ -440,6 +440,8 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
         }
         error(label+" "+games.joinToString {"${it.page}/${it.pitch?.n}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}"}+" server $n/$seq/$over")
     }
+    /** A press would count now: their throw, no word over the pitch to end first, and the line may be written to. */
+    fun mayThrow(g:Game)=g.session.ready && !g.session.busy && g.session.gate()
     fun leave(g:Game) {games-=g;g.close()}
     override fun close() {
         games.forEach {it.close()}
