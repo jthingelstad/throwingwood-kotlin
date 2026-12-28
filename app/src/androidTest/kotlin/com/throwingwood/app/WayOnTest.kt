@@ -137,12 +137,12 @@ class WayOnTest {
 
     /** Every reason the api gives (API.md "share") has words, in every language the app has. */
     @Test fun aMatchNotSharedSaysWhy() {
-        for((why,said) in listOf("unavailable" to "Matches cannot be shared right now.",
-            "engine" to "This match was played on another version of the game, so it cannot be shared.",
+        for((why,said) in listOf("unavailable" to "Matches can't be shared right now.",
+            "engine" to "This match was played on another version of the game, so it can't be shared.",
             "busy" to "Sharing is busy right now. Try again later.","name" to "Pick a name for your side.",
             "too-long" to "This match is too long to share.",
-            "does-not-replay" to "This match did not pass the check, so it cannot be shared.",
-            "new-reason" to "This match could not be shared.","" to "This match could not be shared.")) {
+            "does-not-replay" to "This match didn't pass the check, so it can't be shared.",
+            "new-reason" to "This match couldn't be shared.","" to "This match couldn't be shared.")) {
             assertEquals(why,said,shareRefused(why))
             for(tag in listOf("sv","de","es"))assertNotEquals("$tag $why",said,Phrases(tag)(said))
         }

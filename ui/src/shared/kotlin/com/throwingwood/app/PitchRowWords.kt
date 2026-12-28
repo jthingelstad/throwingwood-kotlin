@@ -1,6 +1,7 @@
 package com.throwingwood.app
 
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.KubbMode
 import com.throwingwood.pitch.Transport
 import java.time.*
 import java.time.format.TextStyle
@@ -40,17 +41,22 @@ object PitchRowWords {
         if(!p.optBoolean("mine"))return null
         val at=time(p,"fadesAt") ?: return null
         val days=Math.ceil((at.toEpochMilli()-now.toInstant().toEpochMilli())/86_400_000.0).toInt()
-        return if(days !in 0..14)null else if(days<=1)tx("fades tomorrow") else tx("fades in {0} days",days)
+        return if(days !in 0..14)null else if(days<=1)tx("closes tomorrow") else tx("closes in {0} days",days)
     }
     private fun friends(p:JSONObject)=p.items("friends").map {it.str("name")}.filter {it!=""}.take(3)
     private fun last(p:JSONObject,tx:Phrases,now:ZonedDateTime)=time(p,"last")?.let {tx("last game {0}",whenWords(it,tx,now))}
-    /** Under its name: the scene, a PIN, a house and its level, then why the pitch is in this list. */
+    /** What is played there: a mode's game by its name, else null for Kubb. */
+    private fun played(p:JSONObject,tx:Phrases)=if(p.isNull("variant"))null else KubbMode.of(p.str("variant"),p.str("game"))?.let {tx(it.title)}
+    /** Under its name: what is played there (Kubb goes by its scene), a PIN, a house and its level, then why the pitch is in this list. */
     fun line(p:JSONObject,scene:String,tx:Phrases,filter:String="all",now:ZonedDateTime=ZonedDateTime.now()):List<String> {
         val people=p.optInt("players").takeIf {it>0}?.let {tx("{0} playing",it)}
         val games=p.optInt("games")
         val last=last(p,tx,now)
         val none=tx("no games yet")
-        val why:List<String?> =when(p.str("why","open")) {
+        val yard=p.optBoolean("backyard")
+        // nobody on a Backyard, and its player about: that is the reason to go
+        val why:List<String?> =when(if(yard && people==null && p.optBoolean("here"))"here" else p.str("why","open")) {
+            "here" -> listOf(people ?: tx("here now"))
             "friends" -> listOf(friends(p).takeIf {it.isNotEmpty()}?.let {tx("{0} playing",it.joinToString(", "))} ?: people)
             // seats free beside a match under way: who plays, not how many it "needs"
             "need" -> listOf(people.takeIf {p.str("state") in listOf("playing","match")} ?: tx("needs {0} more",maxOf(1,if(p.isNull("free"))1 else p.optInt("free"))),
@@ -64,7 +70,7 @@ object PitchRowWords {
         }
         val house=p.optBoolean("house")
         val far=if(filter=="near" && !p.isNull("km"))"${maxOf(1,Math.round(p.num("km")).toInt())} km" else null
-        return (listOf(scene,"PIN".takeIf {p.optBoolean("pin")},if(house)tx("House") else null,
+        return (listOf(if(yard)tx("Backyard") else null,played(p,tx) ?: scene.takeIf {!yard},"PIN".takeIf {p.optBoolean("pin")},if(house)tx("House") else null,
             if(house)tx(p.str("level","club").title()) else null)+why+far).filterNotNull()
     }
     /** What a wide screen's card says besides: who is on, seats free, games and the last one. */
@@ -75,7 +81,7 @@ object PitchRowWords {
         return listOfNotNull(
             friends(p).takeIf {it.isNotEmpty()}?.let {tx("{0} playing",it.joinToString(", "))} ?: if(playing)tx("{0} playing",p.optInt("players")) else null,
             p.optInt("watchers").takeIf {it>0}?.let {tx("{0} watching",it)},
-            if(playing && free>0)if(free==1)tx("1 seat free") else tx("{0} seats free",free) else null,
+            if(playing && free>0)if(free==1)tx("1 spot open") else tx("{0} spots open",free) else null,
             if(games>0)tx.games(games) else if(playing)null else tx("no games yet"),
             if(playing)null else last(p,tx,now)).filter {it !in said}
     }

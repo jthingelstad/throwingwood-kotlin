@@ -17,15 +17,14 @@ import com.throwingwood.pitch.ACTIVE_USE_HERE
 import com.throwingwood.renderer.stamp
 
 @Suppress("DEPRECATION")
-/** The lobby: a Kubb pitch's fills the window, another mode's is a card in front of its scenery. A computer has no share sheet, so the link is copied. */
+/** The lobby. A computer has no share sheet, so the link is copied. */
 @Composable internal fun Lobby(g:Game) {
     g.revision
     val r=g.pitch ?: return
     val clipboard=LocalClipboardManager.current
     WithOver(g) {
         CardBackdrop(g)
-        if(r.modePitch)ModeLobby(g,r) {clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)));true}
-        else KubbLobby(g,r,LobbyDoor({
+        KubbLobby(g,r,LobbyDoor({
             clipboard.setText(androidx.compose.ui.text.AnnotatedString(g.baseballLink(r.code)))
             g.toast="Copied the link."
         },{g.openPlayer(it)}))

@@ -45,7 +45,11 @@ abstract class GameCore(
 
     abstract var page:Page
     /** What the Make your pitch card holds. */
-    var draft by mutableStateOf(PitchDraft("day"))
+    var draft by mutableStateOf(PitchDraft())
+    /** What there is to do on the pitch this player is on the way to ([Game.arrived]). */
+    internal var coming:Coming?=null
+    /** The pitch's link is to be sent: the lobby opens it ([Lobby]). */
+    internal var inviting by mutableStateOf(false)
     abstract val signed:Boolean
     /** The account itself has answered, not only what was kept of it. */
     open val accountHeard get()=signed
@@ -227,7 +231,7 @@ abstract class GameCore(
         val read=language.beginRead()
         val id=accountId
         try {
-            val account=api.send("account").getJSONObject("account")
+            val account=api.read("account").getJSONObject("account")
             if(id==accountId && account.str("id")==id)language.load(account,read)
         } catch(e:CancellationException) { throw e }
         catch(e:Exception) { if(id==accountId)requestEnded(e) }
@@ -296,7 +300,7 @@ abstract class GameCore(
     }
     /** The balance and Kubb's day, with every mode's day (`modes`) and payments (`payments`):
      *  from an api older than 4.0, which refuses to say those, Kubb's alone. */
-    internal suspend fun readChips():JSONObject=try { api.send("account/chips?variant=any") }
+    internal suspend fun readChips():JSONObject=try { api.read(HomeAnswers.CHIPS) }
         catch(e:Refusal) { if(e.status==400)api.send("account/chips") else throw e }
     /** The chips, badges and emotes (the emotes behind their own switch); the newest ask wins. */
     fun loadRewards() {
@@ -308,7 +312,7 @@ abstract class GameCore(
             var heard=0
             coroutineScope {
                 launch { account { chips=readChips();heard++ } }
-                launch { account { badges=api.send("account/badges");heard++ } }
+                launch { account { badges=api.read(HomeAnswers.BADGES);heard++ } }
                 if(enabled("emotes"))launch { account { emotes=api.send("account/emotes");heard++ } } else heard++
             }
             if(heard==3)keepRewards()
@@ -356,7 +360,7 @@ abstract class GameCore(
                 account {
                     beforeRewards()
                     if(!enabled("badges")) return@account
-                    val answer=api.send("account/news")
+                    val answer=api.read(HomeAnswers.NEWS)
                     answered=true
                     if(accountId!=whose || !same()) return@account
                     val list=Gifts.of(answer)
@@ -407,8 +411,8 @@ abstract class GameCore(
         // one already over when it was opened was counted before
         if(!arrived)r.playingSide?.let { side->
             val seat=r.match.child("players").items(side).indexOfFirst { it.str("id")==r.you }+1
-            val since=session.trail()?.optJSONArray("actions") ?: JSONArray()
-            if(seat>0)earnBadges(session.engine.version,r.played(since),"pitch",side,seat)
+            val log=r.replay
+            if(seat>0 && log!=null)earnBadges(session.engine.version,log,"pitch",side,seat)
         }
         val same=sameAccount()
         val still={ current() && same() && r.paymentMade==made && owner==accountId && pitch===r && r.n==n &&
@@ -421,6 +425,7 @@ abstract class GameCore(
                     prize=paid.put("preview",answer.optBoolean("preview"))
                     if (made==null) chips=answer
                 }
+                api.home.forget()
                 loadRewards()
             }
         }
@@ -448,7 +453,7 @@ abstract class GameCore(
         val number=++publicRead
         scope.launch {
             try {
-                val data=api.send("modes")
+                val data=api.read(HomeAnswers.MODES)
                 if(number==publicRead)modes.update(data)
             } catch(e:CancellationException) { throw e }
             catch(_:Exception) { /* What the last good answer paused stays paused, and nothing else is hidden. */ }
@@ -477,8 +482,8 @@ abstract class GameCore(
         gamesOf=owner
         finding=scope.launch {
             try {
-                for(id in KubbMode.entries.map {it.variant}.distinct()) {
-                    val games=api.send("account/games"+id?.let {"?variant=$it"}.orEmpty()).items("games")
+                for(id in HomeAnswers.VARIANTS) {
+                    val games=api.read(HomeAnswers.games(id)).items("games")
                     if(accountId!=owner || progress.returning)return@launch
                     if(games.isNotEmpty())return@launch progress.played()
                 }
@@ -704,12 +709,12 @@ abstract class GameCore(
         if(left)over=null
         // a friend's link may have been a new player's first game: ask the account again
         if(left) {gamesOf="";findGames()}
-        session.gate={true}; session.allowed={true}; session.observes={false}; session.theirAim={null}; session.laneAway={false}; session.drives={false}; session.aimComes={false}; session.letGo={}; session.hurry={false}; session.commit={_,_->}; session.held={}
+        session.gate={true}; session.allowed={true}; session.observes={false}; session.theirAim={null}; session.laneAway={false}; session.aimComes={false}; session.letGo={}; session.hurry={false}; session.commit={_,_->}; session.togoClock={null}
         session.abandon(); session.stroke.cancel()
         useEngine(engine)
     }
-    /** Only one lobby transfer can be outstanding for this room. */
-    internal var moving by mutableStateOf<Pitch?>(null)
+    /** The last pitch asked about: its lobby opens with it and asks for nothing. */
+    internal var heardPitch:HeardPitch?=null
     /** Somebody who has never thrown, at a pitch by its link: the welcome stands in front of its lobby. */
     internal var arriving by mutableStateOf<Arriving?>(null)
     /** Where the header's own words end and how far in they begin (the map beside them), in pixels: who is watching goes there. */
@@ -727,20 +732,21 @@ abstract class GameCore(
         }
         onlineRefusal()?.let { error=it; return }
         require(Transport.validCode(id))
+        coming=null;inviting=false
         if(pitch!=null)over=null
         pitch?.leave()
         if(moved)quietEmotes()
         if(session.mode==Session.Mode.ONLINE) session.abandon()
         val r=Pitch(api,engines,scope,id,watch,name,backyard.level,pin,make,invite)
         // (a guest who signs in here keeps the place they came with)
-        r.modeAccess={modeAccess(r.mode) && (invite?.account==accountId || invite?.account=="")}
+        r.modeAccess={modeAccess(r.mode) && (invite==null || invite.account==accountId || invite.account=="")}
         r.welcoming={pitch===r && arriving!=null}
         pitch=r
         // (a replay of its match holds the pitch's news until it is left: finishReplay)
         r.available={!replaysPitch && (session.mode!=Session.Mode.ONLINE || !session.busy)}
         var remembered=false
         r.update={
-            if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==invite?.account &&
+            if(!remembered && r.modePitch && pitch===r && !watch && r.live && accountId==(invite?.account ?: accountId) &&
                 (r.playingSide!=null || r.you in ModePitch.racers(r.doc))) {
                 remembered=true
                 api.vault.put(lastKey(r.mode),id)
@@ -749,17 +755,17 @@ abstract class GameCore(
             if((r.elsewhere || r.modePitch && r.stopped)
                 && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
             pitchChanged(r)
+            if(pitch===r)(this as Game).arrived(r)
             if(r.n==0 && r.connected && (session.mode==Session.Mode.ONLINE || replayReturn && session.mode==Session.Mode.REPLAY) && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
             revision++
         }
-        if(localGames!=null) {
-            val owner=accountId
-            if(moved && watch)r.waitForPlayers()
-            r.onTransfer={code,target->
-                if(pitch===r && accountId==owner) {
-                    if(target==null || !canFollow(r,target,code))toast=OTHERS_LEFT
-                    else scope.launch {followHost(r,owner,target,code)}
-                }
+        // the host picked another game for everybody here: they are all in its lobby
+        r.onGame={
+            if(pitch===r) {
+                matchEnd.clear()
+                over=null
+                if(session.mode==Session.Mode.ONLINE)session.abandon()
+                if(page!=Page.LOBBY)showPage(Page.LOBBY)
             }
         }
         r.onHouse={ go -> if(!r.modePitch && Transport.validCode(go)) join(go) }
@@ -780,9 +786,10 @@ abstract class GameCore(
             session.hurry={ pitch===r && r.behind }
             // only while the pitch can take an action: none is waiting for its answer
             session.onlineClock=r::raceMillis
+            session.togoClock={r.togo?.let {t->TogoCount.Clock(t.left?.let {it/1000.0},t.held)}}
             session.canResign={pitch===r && r.canWrite && r.playingSide!=null}
-            session.laneAway=r::laneAway; session.drives={r.many && r.mine}
-            session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.observes={r.n>0 && r.playingSide==null}; session.commit=r::act; session.held=r::remember
+            session.laneAway=r::laneAway
+            session.gate=r::permission; session.allowed={ r.canWrite && r.shown }; session.observes={r.n>0 && r.playingSide==null}; session.commit={a,after->r.act(a,after.str("hash"))}
             // the match's own engine: a pitch on an older one plays on that Lua state
             useEngine(engines.engine(checkNotNull(r.matchEngine?.minor)))
             session.open(Session.Mode.ONLINE,level=backyard.level,viewerSide=r.playingSide)
@@ -791,7 +798,8 @@ abstract class GameCore(
         }
         r.controlChanged={
             if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy) {
-                if(!r.race)session.stroke.cancel()
+                // (the throw to go swings by itself, whatever the other side does meanwhile)
+                if(!r.race && session.kind!="togo")session.stroke.cancel()
                 session.refresh()
             }
         }

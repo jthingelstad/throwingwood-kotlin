@@ -120,7 +120,7 @@ internal class Speedway:Painter() {
         return if(stage.clock==null)null else stage.board?.rival(n)
     }
     /** A pitch's colour: its rival's own in Kubb 99, else the place's. */
-    private fun colour(stage:Stage,n:Int)=stage.board?.takeIf {it.many}?.let {b->b.rival(n)?.let(b::colour)} ?: laneColour(n)
+    private fun colour(stage:Stage,n:Int)=stage.board?.takeIf {it.led}?.let {b->b.rival(n)?.let(b::colour)} ?: laneColour(n)
     /** The walls, the lanes down the floor, each lane's run-out and its timing board. */
     fun hall(stage:Stage,turned:Boolean) {
         fun f(y:Double)=if(turned)8-y else y
@@ -167,14 +167,17 @@ internal class Speedway:Painter() {
         val mine=lanes.child(stage.lane)
         val rival=rival(stage,n)
         if(at.z>.05 && k*(top-foot)>5*dp && clock!=null && (n==0 || rival!=null)) {
-            val lane=if(n==0)mine else lanes.child(rival!!)
+            val crowd=v.isCrowd
+            val lane=if(rival==null)mine else lanes.child(rival!!)
             val (words,rgb)=when {
                 many && rival==null->{
                     val all=lanes.keys().asSequence().map(lanes::child).toList()
                     stage.words.left(all.count {it.isNull("out")},all.size) to 0xffd23f
                 }
                 many->if(lane.isNull("out"))stage.words.name(rival!!) to 0xffffff else stage.words.out(rival!!) to 0xff5a4e
-                !lane.isNull("time")->time(lane.optLong("time")) to laneColour(n)
+                crowd && rival!=null && !lane.isNull("out")->stage.words.out(rival) to 0xff5a4e
+                crowd && rival!=null && lane.isNull("time")->stage.words.name(rival) to 0xffffff
+                !lane.isNull("time")->time(lane.optLong("time")) to colour(stage,n)
                 else->time(max(0,clock)) to 0xffd23f
             }
             text(words,at,k*(top-foot)*if(many).6 else .72,k*half*1.72,rgb,stage.font)

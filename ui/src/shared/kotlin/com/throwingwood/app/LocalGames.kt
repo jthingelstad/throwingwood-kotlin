@@ -248,6 +248,8 @@ fun baseballOptions(player:String,level:String,rank:String,innings:Int):JSONObje
     fun side(name:String,who:JSONObject)=obj("name" to name,"players" to JSONArray(listOf(who)))
     return obj("mode" to "match","variant" to "baseball","variantOptions" to obj("innings" to innings),
         "seed" to Random.nextInt(Int.MAX_VALUE),"first" to "B","cpu" to "B",
+        // a mode that opens with a throw to go: both throw at once, on a count
+        "togoTogether" to true,
         "computer" to rank,"start" to stamp(),"teams" to obj(
             "A" to side(player,obj("name" to player,"throw" to level)),
             "B" to side(bot,obj("name" to bot,"level" to rank))))

@@ -445,7 +445,7 @@ class PitchCanvas(engine: Engine) {
         fun off(n:Int)=(if(scenery.turned)-n else n)*Speedway.SPACING
         for(n in listOf(-2,-1,1,2).sortedByDescending {cam.depth(V(off(it),4.0))}) {
             if(cam.depth(V(off(n),8.0))<.3)continue
-            val on=race?.beside(n) ?: if(race?.many==true)emptyList() else RaceBoard.STILL
+            val on=race?.beside(n) ?: if(race?.led==true)emptyList() else RaceBoard.STILL
             others[n]=wood(on.filter {it.str("kind")!="stake"}+RaceBoard.STAKES,emptySet(),others[n].orEmpty(),off(n))
         }
     }

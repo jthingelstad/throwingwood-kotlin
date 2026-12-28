@@ -59,6 +59,7 @@ class ApiExchangesTest {
         "GET /account/emotes" to Shape(*EMOTES),
         "GET /account/export" to Shape(),
         "GET /account/games" to Shape("games:A", "games[].tag:S?", "next:S?"),
+        "GET /account/home" to Shape("account:O?","here:B?","modes:O","backyard:O?","chips:O?","badges:O?","pitches:A?","games:O?"),
         "GET /account/news" to Shape("news:A", "news[].id:S"),
         "GET /account/watch" to Shape("watching:A", "watching[].code:S", "watching[].auto:B?"),
         "GET /pitch/{code}" to Shape(*PITCH),
@@ -73,6 +74,7 @@ class ApiExchangesTest {
         "POST /account/card-token" to Shape("card:S"),
         "POST /account/chips/match" to Shape("status:S", "amount:I?", "balance:I?", "preview:B?"),
         "POST /account/claim" to Shape(),
+        "POST /account/games/match" to Shape("game:O?"),
         "POST /account/create" to Shape(*ACCOUNT),
         "POST /account/disconnect" to Shape(*ACCOUNT, "account.linked:A?", "account.recoveryEmail:S?"),
         "POST /account/disconnect/check" to Shape("ready:B", "reason:S?"),
@@ -96,6 +98,7 @@ class ApiExchangesTest {
         "POST /pitches" to Shape(*PITCH),
         "POST /report" to Shape(),
         "POST /share" to Shape("code:S?", "why:S?"),
+        "PUT /account/backyard" to Shape("backyard:O","backyard.code:S","backyard.hidden:B"),
         "PUT /account/card" to Shape(*ACCOUNT),
         "PUT /account/device" to Shape(),
         "PUT /account/emotes/fav" to Shape(*EMOTES),
@@ -130,9 +133,7 @@ class ApiExchangesTest {
 
     /** Routes the web has recorded since the exchanges this app carries (scripts/vendor.py WEB), and the web version
      * that had them first. Moving WEB records them: each then goes to [CALLED], which the check below asks for. */
-    private val NEWER: Map<String, String> = mapOf(
-        "POST /account/games/match" to "4.0.27",
-    )
+    private val NEWER: Map<String, String> = emptyMap()
 
     @Test fun everyRouteIsCalledOrListed() {
         assertEquals(emptySet(), NEWER.keys intersect routes, "recorded now: move it to CALLED")

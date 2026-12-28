@@ -110,7 +110,7 @@ fun badgeWay(b:BadgeRow,tx:Phrases):String {
     val modes by produceState<JSONObject?>(null,owner,access) {
         value=null
         if(access.isNotEmpty())try {
-            val fresh=g.api.send("account/badges?variant=any")
+            val fresh=g.api.read(HomeAnswers.ALL_BADGES)
             if(owner==g.accountId)value=fresh
         } catch(e:CancellationException) {throw e} catch(_:Exception) { /* Kubb's stand without them */ }
     }

@@ -201,6 +201,7 @@ import kotlin.math.*
     PowerHud(g)
     BaseballOver(g)
     RaceHud(g)
+    TogoCountView(g)
     ReplayEnd(g)
 }
 /** KingMoment.swift. Only the camera moves. Controls keep their tap positions. */

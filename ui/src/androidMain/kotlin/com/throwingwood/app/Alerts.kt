@@ -99,7 +99,7 @@ private class AlertSwitch(val configured:Boolean,val on:Boolean,val turns:Boolea
     val tx=LocalPhrases.current
     var watching by remember {mutableStateOf(obj())}
     val alerts=alertSwitch(g)
-    fun reload(){g.runTask{watching=g.api.send("account/watch")}}
+    fun reload(){g.runTask{watching=g.api.send("account/watch?$ANY_MODE")}}
     LaunchedEffect(g.signed){if(g.signed)reload()}
     CardBox {
         Title(tx("Pitch alerts"))
@@ -198,7 +198,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
     var offered by remember(code) { mutableStateOf(false) }
     LaunchedEffect(code,g.signed) {
         if(g.signed) g.runTask(false) {
-            following=g.api.send("account/watch").items("watching").any { it.str("code")==code && (end || !it.optBoolean("auto")) }
+            following=g.api.send("account/watch?$ANY_MODE").items("watching").any { it.str("code")==code && (end || !it.optBoolean("auto")) }
             offered=following==false
         }
     }
@@ -214,7 +214,7 @@ fun localDevice()=Build.FINGERPRINT.contains("generic") || Build.MODEL.startsWit
                 if(on) {
                     g.api.send("account/watch/$code","DELETE"); following=false; g.toast=PitchSocial.UNFOLLOWED
                 } else {
-                    g.api.send("account/watch/$code","PUT"); following=true
+                    g.api.send("account/watch/$code?$ANY_MODE","PUT"); following=true
                     g.counts.add(com.throwingwood.pitch.Counts.Event.FOLLOWED)
                     notify { g.toast=PitchSocial.followSaid(it) }
                 }

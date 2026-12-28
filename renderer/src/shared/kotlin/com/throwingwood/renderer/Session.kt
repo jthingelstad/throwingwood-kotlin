@@ -3,7 +3,6 @@ package com.throwingwood.renderer
 import com.throwingwood.engine.*
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.SecureRandom
 import java.time.ZonedDateTime
 import kotlin.math.*
 import kotlin.random.Random
@@ -50,7 +49,7 @@ data class Backyard(
         else obj("A" to obj("players" to JSONArray(listOf(person)+bots(a))),
             "B" to obj("players" to JSONArray(bots(b))))
         return obj("mode" to "match", "scene" to scene, "seed" to seed, "teams" to teams,
-            "opening" to opening,"raising" to raising,"wind" to wind,"togo" to togo,
+            "opening" to opening,"raising" to raising,"wind" to wind,"togo" to togo,"togoTogether" to true.takeIf {togo},
             // passed to newMatch only when on (the engine's snapshot keeps it only then)
             "stacking" to true.takeIf { stacking },
             "first" to "A", "computer" to b.first(), "cpu" to "B".takeIf { single }, "start" to stamp())
@@ -145,19 +144,18 @@ class Session(engine: Engine) {
     /** The lane whose pieces the engine gives as this pitch's own: the first for somebody with none. */
     private val mainLane get()=ownLane ?: "A"
     private var watch:RaceWatch?=null
-    /** The lane on this pitch: this device's own, or in Kubb 99 the one watched, where something happens. */
+    /** The lane on this pitch: this device's own, or in a race of more than two the one watched, where something happens. */
     var watched:String?=null
         private set
     val lane get()=watched ?: mainLane
     val laneState get()=variant.child("lanes").child(mainLane)
     /** Whether the person of a lane has gone from the pitch; and whether this device throws for the computers there. */
     var laneAway:(String)->Boolean={false}
-    var drives:()->Boolean={false}
     /** Turns a watcher of Kubb 99, or a player out of a shared one, to where something happens. */
     private fun look() {
         val v=variant
         val own=ownLane
-        val watching=racing && v.isMany && (own==null || mode==Mode.ONLINE && !v.lane(own).isNull("out"))
+        val watching=racing && (v.isMany || v.isCrowd) && (own==null || mode==Mode.ONLINE && !v.lane(own).isNull("out"))
         if(!watching) {watch=null;watched=null;return}
         val now=FrameClock.millis()
         // (your own pitch a moment more, as you went out)
@@ -232,7 +230,7 @@ class Session(engine: Engine) {
     private val movingCamera get()=ready && stroke.phase==TimedThrow.Phase.THROW &&
         (if(planning)state.child("aim").num("mix")<.9999 else state.child("aim").num("mix")>.0001)
     private val turnsPaused get()=mode==Mode.REPLAY && !busy && movingCamera
-    val wantsFrame get() = if(frozen)free.easing || view.easing(planning) || turnsPaused else raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || movingCamera || follows && aimComes() || busy || isCpu && mode != Mode.ONLINE ||
+    val wantsFrame get() = if(frozen)free.easing || view.easing(planning) || turnsPaused else raise.moving || free.easing || view.easing(planning) || racing && kind!="over" && !paused || togoCounts || movingCamera || follows && aimComes() || busy || isCpu && mode != Mode.ONLINE ||
         mode == Mode.ONLINE && isCpu && need.optBoolean("local") ||
         mode == Mode.REPLAY && !replayDone && !frozen
     var paused = false
@@ -317,7 +315,6 @@ class Session(engine: Engine) {
     var hurry: () -> Boolean = { false }
     var commit: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var save: (JSONObject) -> Unit = {}
-    var held: (JSONObject) -> Unit = {}
     var feedback: (String, Double) -> Unit = { _,_ -> }
     var notice = ""
     var cursor: JSONObject? = null
@@ -421,6 +418,7 @@ class Session(engine: Engine) {
     private var own=false
 
     fun open(mode: Mode, args: JSONObject = obj(), level: String = "standard",viewerSide:String?=null,guided:Boolean=false) {
+        count.reset()
         viewer=when(mode) {
             Mode.BACKYARD -> "A"
             Mode.ONLINE -> viewerSide
@@ -579,12 +577,60 @@ class Session(engine: Engine) {
     var releasedBaton:(Boolean)->Unit={}
     var letDown:()->Unit={}
     private val liveHand get()=usesHand && !lesson && !racing && !isCpu && mode!=Mode.REPLAY
+    /** When the hand was last let down, on the board's clock. */
+    private var let:Double?=null
     fun expire(t:Double,now:Double=t):Boolean {
         val missed=stroke.expire(t,now)
+        if(missed)let=now
         if(missed && liveHand)letDown()
         return missed
     }
+    // ---------- the throw to go both sides throw at once ----------
+    private val count=TogoCount()
+    /** The pitch's own count, online. */
+    var togoClock:()->TogoCount.Clock?={null}
+    private val together get()=if(kind=="togo")need.optJSONObject("together") else null
+    /** THROW does nothing: the swing starts by itself when the count ends. */
+    val togoCounts get()=together!=null
+    /** 3, 2, 1, then 0 for GO, or null. */
+    val togoShown get()=count.shown
+    private fun togoIn(clock:TogoCount.Clock?) =
+        need.str("side").let {it.isNotEmpty() && (it==together?.str("held") || it in clock?.held.orEmpty())}
+    /** One frame of the count, on the board's own clock. */
+    fun togoStep(now:Double) {
+        val with=together
+        if(with==null || playing || pending || skipping || frozen) {
+            if(count.shown!=null) {count.reset();changed()} else if(with==null)count.reset()
+            return
+        }
+        val clock=if(mode==Mode.ONLINE)togoClock() ?: TogoCount.Clock(null,emptyList()) else null
+        val before=count.shown
+        val step=count.step("${need.optInt("round",1)}:${need.str("side")}",with.optInt("count",3000),clock,
+            ready && !telling && need.str("side").isNotEmpty() && !togoIn(clock) && gate(),stroke.phase!=TimedThrow.Phase.THROW,let,now)
+        if(count.shown!=before) {
+            count.shown?.let {if(it>0)feedback("count",.5) else feedback("go",1.0)}
+            changed()
+        }
+        when(step) {
+            is TogoCount.Step.Start -> {press(step.at);if(stroke.phase!=TimedThrow.Phase.THROW)count.started(now)}
+            TogoCount.Step.Miss -> togoMade(obj("type" to "togoMiss","side" to need.str("side"),"round" to need.optInt("round",1)))
+            null -> Unit
+        }
+    }
+    /** This device's baton, or its miss: the pitch gets it to put in order; with no pitch it counts at once. */
+    private fun togoMade(action:JSONObject) {
+        playback.clear();elapsed=0.0;previousTime=-1.0
+        stroke.cancel()
+        if(mode==Mode.ONLINE) {commit(action,obj());refresh();return}
+        val f=engine.call("apply",action)
+        if(!f.optBoolean("ok",true)) {refusal=f.str("why");return changed()}
+        accept(f,action)
+    }
     fun tap(seconds: Double, lag: Double = 0.0) {
+        if(togoCounts && !telling && stroke.phase==TimedThrow.Phase.THROW)return
+        press(seconds,lag)
+    }
+    private fun press(seconds:Double,lag:Double=0.0) {
         // a word or a card over the pitch: the press ends it, and the next one throws
         if(telling)return hush()
         if (!ready || counting || lesson && (lessonResult==true || guided && lessonResult!=null) || !gate()) return
@@ -594,7 +640,10 @@ class Session(engine: Engine) {
         val before=stroke.phase
         val aimed=if(before==TimedThrow.Phase.RELEASE)aimState(seconds) else null
         val frame=stroke.frame(seconds,state.child("dial"),lag,guided)
-        if(liveHand && frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW)letDown()
+        if(frame==null && before!=TimedThrow.Phase.THROW && stroke.phase==TimedThrow.Phase.THROW) {
+            let=seconds
+            if(liveHand)letDown()
+        }
         notice=""
         if(frame!=null && aimed!=null)letGo(aimed)
         if(frame==null)changed() else if(racing)raceFrame(frame) else begin("frame",frame)
@@ -684,7 +733,9 @@ class Session(engine: Engine) {
     }
     private fun begin(method: String, args: JSONObject) {
         val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
-        if (f.has("action") || f.has("held") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
+        // a baton of the throw to go together is told, not made: it lands when the other side's is in
+        if(f.has("action") && !f.has("recording") && togoCounts)return togoMade(f.getJSONObject("action"))
+        if (f.has("action") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
             elapsed=0.0
             previousTime=-1.0
             playback.clear()
@@ -706,14 +757,6 @@ class Session(engine: Engine) {
     private fun accept(f: JSONObject, action: JSONObject?=null, remote: Boolean=false,watch:Boolean=false) {
         pending=false
         val before=need
-        if (f.has("held")) {
-            val salt=ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
-            val seal=engine.call("togoSeal",obj("salt" to salt))
-            check(seal.optBoolean("ok"))
-            held(seal.getJSONObject("reveal"))
-            accept(seal)
-            return
-        }
         val a=f.optJSONObject("action") ?: action
         if (a!=null && mode!=Mode.REPLAY) {
             keepBefore()
@@ -759,7 +802,7 @@ class Session(engine: Engine) {
         val at=raceTime
         // An answer still due, or a dropped line: this device makes no action of its own (nor may
         // the engine, a missed mark), but the clock and the baton in the air go on, as the web's do.
-        if(mode==Mode.ONLINE && (viewer!=null || drives()) && !gate()) {
+        if(mode==Mode.ONLINE && viewer!=null && !gate()) {
             if(at/100!=hudClock) {hudClock=at/100;changed()}
             return showRace(at)
         }
@@ -847,7 +890,6 @@ class Session(engine: Engine) {
         if (pending) {
             val f=engine.call("advance",obj("budgetMs" to 4))
             if (!f.optBoolean("inFlight")) { accept(f); if (!playing) return }
-            else if (kind=="togo") return
         }
         if (playing) {
             val shown=engine.call("showAt",obj("t" to elapsed,"lane" to replayLane))

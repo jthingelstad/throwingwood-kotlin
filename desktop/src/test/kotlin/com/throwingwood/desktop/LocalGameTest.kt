@@ -49,6 +49,7 @@ class LocalGameTest {
                 assertEquals(rank,s.need.child("throwers").child("B").str("level"))
                 assertEquals("{1}",s.need.child("throwers").child("A").str("name"))
                 assertEquals("ballpark",s.scene)
+                assertTrue(s.need.child("together").has("count"),"both throw to go on one count")
             }
             assertFailsWith<IllegalArgumentException>{baseballOptions("Play","hard","pro",5)}
         }
@@ -59,7 +60,7 @@ class LocalGameTest {
         val reference=JSONObject(javaClass.getResource("/baseball-hand.json")!!.readText())
         try {
             local(dir).use { g ->
-                assertEquals(listOf("4.1"),g.engines.carries)
+                assertEquals(listOf("4.3"),g.engines.carries)
                 assertEquals("easy",g.backyard.level)
                 val s=g.session
                 val scene=ImageComposeScene(1060,680,Density(1f)) { DesktopUI(g) }

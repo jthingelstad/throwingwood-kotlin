@@ -72,12 +72,12 @@ fun Game.shareGame(ctx:android.content.Context) = runTask {
 /** The web's words (src/net/share.js SHARE_WORDS.why) for the api's reason a match was not shared. */
 fun shareRefused(why:String)=when(why) {
     "name" -> "Pick a name for your side."
-    "engine" -> "This match was played on another version of the game, so it cannot be shared."
-    "does-not-replay" -> "This match did not pass the check, so it cannot be shared."
+    "engine" -> "This match was played on another version of the game, so it can't be shared."
+    "does-not-replay" -> "This match didn't pass the check, so it can't be shared."
     "busy" -> "Sharing is busy right now. Try again later."
     "too-long" -> "This match is too long to share."
-    "unavailable" -> "Matches cannot be shared right now."
-    else -> "This match could not be shared."
+    "unavailable" -> "Matches can't be shared right now."
+    else -> "This match couldn't be shared."
 }
 
 /** The score sheet of the match on the board. A mode's own page reads its result itself. */

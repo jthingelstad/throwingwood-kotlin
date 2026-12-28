@@ -160,15 +160,15 @@ internal val cardPages=setOf(Page.MENU,Page.RESIGN,Page.RULES,Page.SCENES,Page.S
 }
 
 private val descriptions=mapOf(
-    "day" to ("forgiving" to "Forgiving and relaxed: a weekend pitch in the corner of the park."),
-    "beach" to ("casual" to "Casual. Kubbs are easy to place, and a kubb that has settled into the sand is hard to topple."),
-    "night" to ("magical" to "Magical, and the trickiest of the everyday three."),
-    "tournament" to ("fair" to "Fair. The pitch gives the least help and the least trouble."),
-    "court" to ("hard but readable" to "The hardest real ground in the game, and the easiest to read."),
-    "snow" to ("changes as you play" to "A pitch that is different at the end of the match from the start."),
-    "bw" to ("the gentlest" to "Simple, even, friendly. The gentlest scene."),
-    "neon" to ("wild" to "Wild and unfamiliar: nothing learned on grass carries over."),
-    "mars" to ("the hardest" to "The strangest place to throw, and the last one to master.")
+    "day" to ("forgiving" to "Grass on a nice afternoon. Start here."),
+    "beach" to ("casual" to "Loose sand. Thrown kubbs stop short."),
+    "night" to ("magical" to "Moonlight, and a set that glows."),
+    "tournament" to ("fair" to "Mown grass, with matches all around you."),
+    "court" to ("hard but readable" to "Foam on a hard floor. Wood can bounce off the boards."),
+    "snow" to ("changes as you play" to "Packed snow. Kubbs slide a long way."),
+    "bw" to ("the gentlest" to "Black and white, like the Playdate."),
+    "neon" to ("wild" to "A dark floor and bright lights."),
+    "mars" to ("the hardest" to "Low gravity. The wood hangs in the air.")
 )
 @Composable fun ScenePlate(g:Game,id:String,onChange:()->Unit) {
     val tx=LocalPhrases.current

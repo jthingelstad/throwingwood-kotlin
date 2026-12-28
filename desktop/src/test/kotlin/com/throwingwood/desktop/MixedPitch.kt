@@ -61,8 +61,8 @@ private class MixedPitch:AutoCloseable {
         val hosting=action=="host"
         val innings=c.optInt("innings",9)
         val mode=requireNotNull(KubbMode.of(c.str("variant","baseball"),c.str("game")))
-        if(hosting)g.createPitch(mode,innings)
-        else g.openInvitation(c.getString("code"),watch,requireMode=mode)
+        val code=if(hosting)g.api.send("pitches","POST",obj("any" to true,"mode" to "invite")).getJSONObject("pitch").str("code") else c.getString("code")
+        g.openInvitation(code,watch)
         check(g.error.isBlank()){g.error}
         val p=r
         p.problem={problem=it.message ?: it.javaClass.simpleName}
@@ -76,6 +76,11 @@ private class MixedPitch:AutoCloseable {
                 }
             }catch(e:CancellationException){throw e}
             catch(e:Exception){problem=e.message ?: e.javaClass.simpleName}
+        }
+        if(hosting) {
+            waitFor {p.canWrite}
+            if(p.mode!=mode) {check(p.playNext(mode));waitFor {p.canWrite && p.mode==mode}}
+            if(mode==KubbMode.BASEBALL && innings!=6)p.edit("setOptions",ModePitch.options(innings))
         }
         waitFor {p.live && (!hosting || ModePitch.seats(p.doc,"A")==p.you &&
             (mode!=KubbMode.BASEBALL || p.doc.child("variantOptions").optInt("innings",6)==innings))}
@@ -128,9 +133,9 @@ private class MixedPitch:AutoCloseable {
             "state" -> return state()
             "move" -> {
                 val target=checkNotNull(KubbMode.of(c.getString("variant"),c.str("game")))
-                val code=checkNotNull(g.moveEveryone(target)){"Cannot move this room: "+g.toast}
-                waitFor {r.code==code && r.live}
-                return obj("code" to code)
+                check(r.playNext(target)){"Cannot change this pitch's game: "+g.toast}
+                waitFor {r.mode==target && r.live}
+                return obj("code" to r.code)
             }
             "ready" -> check(r.race)
             "claim" -> {
@@ -147,7 +152,7 @@ private class MixedPitch:AutoCloseable {
                 val dial=s.state.child("dial")
                 // Negotiate before sampling: a 3.x peer plays against the carried
                 // 3.x dial and the exact same touch-sample fallback as the UI.
-                val t=if(s.engine.minor=="4.1")dial.getJSONObject("timing") else {
+                val t=if(s.engine.minor!="4.0")dial.getJSONObject("timing") else {
                     check(!s.usesHand && s.engine.minor in Supported.older)
                     obj()
                 }

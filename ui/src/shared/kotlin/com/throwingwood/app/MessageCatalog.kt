@@ -3,13 +3,13 @@ package com.throwingwood.app
 
 internal val messageCatalog=mapOf(
     "active.failed" to mapOf(
-        "da" to mapOf("other" to "Det virkede ikke. Prøv igen om lidt."),
-        "de" to mapOf("other" to "Das hat nicht geklappt. Versuche es gleich noch einmal."),
-        "en" to mapOf("other" to "That did not work. Try again in a moment."),
-        "es" to mapOf("other" to "No funcionó. Vuelve a intentarlo en un momento."),
-        "fr" to mapOf("other" to "Ça n’a pas marché. Réessaie dans un instant."),
-        "nl" to mapOf("other" to "Dat lukte niet. Probeer het zo nog eens."),
-        "sv" to mapOf("other" to "Det gick inte. Försök igen om en stund."),
+        "da" to mapOf("other" to "Det virkede ikke. Prøv igen."),
+        "de" to mapOf("other" to "Das hat nicht geklappt. Versuch es noch einmal."),
+        "en" to mapOf("other" to "That didn't work. Try again."),
+        "es" to mapOf("other" to "No funcionó. Inténtalo de nuevo."),
+        "fr" to mapOf("other" to "Ça n’a pas marché. Réessaie."),
+        "nl" to mapOf("other" to "Dat lukte niet. Probeer het opnieuw."),
+        "sv" to mapOf("other" to "Det gick inte. Försök igen."),
     ),
     "baseball.final" to mapOf(
         "da" to mapOf("other" to "Slutresultat {a}-{b}"),

@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.throwingwood.input.Source
 import com.throwingwood.renderer.TimedThrow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControllerTest {
@@ -41,13 +42,18 @@ class ControllerTest {
             assertEquals(Page.MENU,g.page)
             assertEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
         }
-        i.waitForIdleSync()
-        i.runOnMainSync {
-            key(KeyEvent.KEYCODE_DPAD_DOWN,SystemClock.uptimeMillis())
+        // by way of the system, as a controller's comes: that is what gives the screen its focus. The menu is
+        // there to choose from once it has been drawn
+        var chosen=false
+        repeat(100) {
+            if(chosen)return@repeat
+            val now=SystemClock.uptimeMillis()
+            for(action in 0..1)i.uiAutomation.injectInputEvent(KeyEvent(now,now,action,KeyEvent.KEYCODE_DPAD_DOWN,0,0,-1,0,0,InputDevice.SOURCE_GAMEPAD),true)
+            SystemClock.sleep(50)
+            i.runOnMainSync { chosen=g.controls.select!=null }
         }
-        i.waitForIdleSync()
+        assertTrue("the menu answers the controller",chosen)
         i.runOnMainSync {
-            checkNotNull(g.controls.select)
             key(KeyEvent.KEYCODE_BUTTON_B,SystemClock.uptimeMillis())
             assertEquals(Page.BOARD,g.page)
             activity.finish()

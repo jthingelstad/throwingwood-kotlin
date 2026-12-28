@@ -56,15 +56,6 @@ class BaseballPitchTest {
         assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed"))
         assertEquals("abcdefgh",invitationCode("/p/abcdefgh?variant=speed&game=many"))
         assertNull(invitationCode("../x?abcdefgh"))
-        val setup=obj("variant" to "baseball","scene" to "ballpark","togoBlind" to true,"variantRev" to 4)
-        assertTrue(KubbMode.BASEBALL.validSetup(setup)) // six is implicit
-        for(n in listOf(5,6,7,8,9,10,"8",6.7)) {
-            assertEquals(n is Int && n in 6..9,KubbMode.BASEBALL.validSetup(setup.put("variantOptions",obj("innings" to n))))
-        }
-        setup.remove("variantOptions")
-        for((key,value) in listOf("variant" to "power","scene" to "day","variantRev" to 2,
-            "variantRev" to 3,"game" to "unknown","variantOptions" to obj("future" to true),"togoBlind" to false))
-            assertFalse(KubbMode.BASEBALL.validSetup(JSONObject(setup.toString()).put(key,value)),key)
         val started=listOf("options","variant").map {assertNotNull(ModePitch.startRefused(it))}
         assertEquals(ModePitch.PAUSED,started.last())
         assertEquals("",ModePitch.startRefused("away")) // the lobby shows who is there; never the bare code
@@ -188,249 +179,144 @@ class BaseballPitchTest {
 
     /** No match logic in the relay. The host builds the start and three isolated
      * engines independently verify every action against the sender's hash. */
+    /** Baseball from the seats to a second game: the throw for first on one count, the same board everywhere, a
+     *  watcher who only watches, a start the pitch refuses, and the whole of it in three languages. */
     @Test fun seatObserveThrowAndRematch() {
-        val dir=Files.createTempDirectory("baseball-pitch").toFile()
-        val paused=java.util.concurrent.atomic.AtomicReference<String?>(null)
-        val server=MockWebServer()
-        server.start(InetAddress.getByName("127.0.0.1"),0)
-        val http="http://127.0.0.1:${server.port}"
-        val endpoints=Endpoints(http,http.replace("http","ws"),http,true)
-        val code="abcdefgh"
-        val record=obj("variant" to "baseball","code" to code,"mode" to "invite","scene" to "ballpark")
-        val posts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
-        val joins=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
-        val starts=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
-        val refusals=java.util.concurrent.ConcurrentLinkedQueue<JSONObject>()
-        val joinGate=java.util.concurrent.CountDownLatch(1)
-        val sockets=linkedMapOf<WebSocket,String>()
-        val members=JSONArray()
-        var clock=0
-        var doc=obj("variant" to "baseball","settings" to obj("scene" to "ballpark"))
-        val handler=object:WebSocketListener() {
-            @Synchronized override fun onMessage(webSocket:WebSocket,text:String) {
-                val frame=JSONObject(text)
-                when(val type=frame.str("t")) {
-                    "join" -> {
-                        if(joins.isEmpty())joinGate.await(20,java.util.concurrent.TimeUnit.SECONDS)
-                        joins.add(frame)
-                        val member=frame.str("member")
-                        val entry=obj("id" to member,"role" to frame.str("role"),"me" to frame.child("me"),"connected" to true)
-                        members.put(entry)
-                        val update=obj("t" to "member","member" to entry,"s" to ++clock)
-                        sockets.keys.forEach {it.send(update.toString())}
-                        sockets[webSocket]=member
-                        webSocket.send(obj("t" to "joined","you" to member,"key" to "local",
-                            "host" to sockets.values.first(),"doc" to doc,"s" to clock,"v" to clock,
-                            "members" to members).toString())
-                    }
-                    "emote" -> {
-                        for(ws in sockets.keys)if(ws!==webSocket)
-                            ws.send(frame.put("m",sockets.getValue(webSocket)).toString())
-                    }
-                    "start","set","act" -> {
-                        if(type=="start")refusals.poll()?.let {
-                            webSocket.send(it.put("t","error").put("re","start").put("id",frame.str("id")).toString())
-                            return
-                        }
-                        if(type=="start")starts.add(frame)
-                        if(frame.has("doc"))doc=frame.getJSONObject("doc")
-                        clock++
-                        for(ws in sockets.keys) {
-                            val out=if(ws===webSocket)obj("t" to "ok","id" to frame.str("id"))
-                                else JSONObject(text).put("t",if(type=="set")"doc" else type).put("m",sockets.getValue(webSocket))
-                            ws.send(out.put("s",clock).put("v",clock).toString())
-                        }
-                    }
-                }
-            }
-            override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
-        }
-        server.dispatcher=object:Dispatcher(){
-            override fun dispatch(request:RecordedRequest):MockResponse=when(request.path) {
-                "/versions.json" -> MockResponse().setBody("""{"schema":1,"social":{"badges":true,"emotes":true}}""")
-                "/api/account/emotes" -> MockResponse().setBody("""{"owned":["wave-1","wave-2"],"fav":["wave-2"]}""")
-                "/art/emotes/catalog.json" -> MockResponse().setBody(obj("schemaVersion" to 1,
-                    "catalogRevision" to "sample","emotes" to JSONArray((1..2).map {
-                        obj("id" to "wave-$it","n" to it,"tier" to "club","defaultAvailable" to false,
-                            "name" to "Wave $it","asset" to "$it.png","still" to "still-$it.png",
-                            "byteLength" to 100,"sha256" to "a".repeat(64),"revision" to "a")
-                    })).toString())
-                "/api/pitches" -> {
-                    posts.add(JSONObject(request.body.readUtf8()))
-                    MockResponse().setBody(obj("pitch" to record).toString())
-                }
-                "/api/modes" -> MockResponse().setBody(obj("engine" to "4.1","disabled" to JSONArray(listOfNotNull(paused.get()))).toString())
-                "/api/pitch/$code?variant=any" -> MockResponse().setBody(obj("pitch" to record).toString())
-                "/api/account/card-token" -> MockResponse().setBody(obj("card" to "local").toString())
-                "/ws?pitch=$code" -> MockResponse().withWebSocketUpgrade(handler)
-                else -> MockResponse().setBody("{}")
-            }
-        }
-        fun game(id:String):Game {
-            val credentials=object:Credentials {
-                private val values=mutableMapOf<String,String?>("account" to "tw_session=$id")
-                @Synchronized override fun read(key:String)=values[key]
-                @Synchronized override fun put(key:String,value:String?){values[key]=value}
-            }
-            // they have finished a game, so the modes are open
-            Checkpoints(dir.resolve(id),"hand-progress").save(obj("returning" to true))
-            return Game(dir.resolve(id),endpoints,carried=EngineCatalog(),
-                localCredentials=credentials).apply {
-                setAccount(obj("id" to id,"card" to obj("name" to mapOf("a" to "Rapid Redwood","b" to "Early Elder").getOrDefault(id,"Kind Kapok"))))
-            }
-        }
+        val p=PlayedPitch("baseball") {request->when(request.path) {
+            "/versions.json" -> MockResponse().setBody("""{"schema":1,"social":{"badges":true,"emotes":true}}""")
+            "/api/account/emotes" -> MockResponse().setBody("""{"owned":["wave-1","wave-2"],"fav":["wave-2"]}""")
+            "/art/emotes/catalog.json" -> MockResponse().setBody(obj("schemaVersion" to 1,
+                "catalogRevision" to "sample","emotes" to JSONArray((1..2).map {
+                    obj("id" to "wave-$it","n" to it,"tier" to "club","defaultAvailable" to false,
+                        "name" to "Wave $it","asset" to "$it.png","still" to "still-$it.png",
+                        "byteLength" to 100,"sha256" to "a".repeat(64),"revision" to "a")
+                })).toString())
+            else -> null
+        }}
         try {
             runBlocking(Dispatchers.Main) {
-                val a=game("a")
-                val b=game("b")
-                val fan=game("fan")
+                val a=p.player("a","Rapid Redwood");a.openInvitation(p.code)
+                p.until("a seat") {a.pitch?.canWrite==true && a.pitch!!.mySeat()=="A"}
+                a.pitch!!.edit("setOptions",ModePitch.options(9))
+                p.until("nine innings") {a.pitch!!.canWrite && p.doc.child("variantOptions").optInt("innings")==9}
+                val fan=p.player("fan","Kind Kapok");fan.language.deviceChanged(listOf("de"))
+                fan.openInvitation(p.code,watch=true)
+                p.until("watching") {fan.pitch?.live==true}
+                val b=p.player("b","Early Elder");b.language.deviceChanged(listOf("sv"))
+                b.openInvitation(p.code)
+                p.until("two seats") {b.pitch?.canWrite==true && b.pitch!!.mySeat()=="B" && a.pitch!!.canWrite && p.doc.child("teams").strings("B").size==1}
+                for(why in listOf("variant","options","away")) {
+                    p.refuseStart=why
+                    a.pitch!!.start(stamp())
+                    p.until("refused $why") {a.pitch!!.status==ModePitch.startRefused(why)}
+                    assertEquals(Page.LOBBY,a.page)
+                    assertTrue(a.pitch!!.live && !a.pitch!!.stopped && a.pitch!!.n==0)
+                }
+                a.pitch!!.start(stamp())
                 val games=listOf(a,b,fan)
-                suspend fun until(label:String,done:()->Boolean) {
-                    repeat(900) {
-                        games.forEach { if(it.session.busy)it.session.tick(0.1) }
-                        if(done())return
-                        delay(7)
-                    }
-                    error(label+" "+games.joinToString{"${it.page}/${it.pitch?.seq}/${it.pitch?.status}/${it.session.kind}/${it.error}"})
+                p.until("start") {games.all {it.page==Page.BOARD && it.pitch?.live==true}}
+                assertEquals("",a.pitch!!.status)
+                assertEquals(listOf("A","B",null),games.map {it.pitch!!.playingSide})
+                val hellos=p.frames("join")
+                assertEquals(3,hellos.size)
+                for(hello in hellos) {
+                    assertTrue(hello.str("card") in listOf("a","b","fan"))
+                    assertEquals(3,hello.optInt("rev"))
+                    assertEquals("any",hello.str("variant"))
+                    assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
+                    assertEquals("4.3.4+engines",hello.child("me").str("engine"))
                 }
+                assertEquals("4.3.4",p.frames("start").last().child("meta").str("version"))
                 fun agree() {
-                    assertEquals(1,games.map {it.session.engine.call("hash").str("hash")}.toSet().size)
-                    assertEquals(1,games.map {it.pitch!!.seq}.toSet().size)
-                    assertFalse(fan.pitch!!.canWrite)
-                    assertFalse(fan.session.local)
+                    assertEquals(setOf(p.hash),games.map {it.session.engine.call("hash").str("hash")}.toSet())
+                    assertFalse(fan.pitch!!.canWrite || fan.session.local)
                 }
-                try {
-                    paused.set("baseball")
-                    a.refreshModes()
-                    until("paused") {!a.modeAccess(KubbMode.BASEBALL)}
-                    for((account,words) in listOf(null to ModePitch.PAUSED,obj("id" to "a","card" to obj("name" to "Rapid Redwood")) to ModePitch.PAUSED)) {
-                        a.setAccount(account)
-                        a.createBaseballPitch(9)
-                        assertEquals(words,a.error)
-                        assertNull(a.pitch)
-                        a.error=""
-                    }
-                    paused.set(null)
-                    a.refreshModes()
-                    until("open again") {a.modeAccess(KubbMode.BASEBALL)}
-                    a.pick(HomeMode.BASEBALL)
-                    // At 1120x760, click Home's Play a friend: the pitch is made at once.
-                    picture(a,"solo-and-friend",listOf(Offset(900f,620f)))
-                    // (no lesson on the way to a pitch, on a device that has never thrown either)
-                    until("connecting") {a.page==Page.LOBBY}
-                    // Keep the same composition from Connecting through the
-                    // invitation. A fresh scene would hide stale lobby controls.
-                    picture(a,"waiting",listOf(Offset(633f,427f))) {
-                        joinGate.countDown()
-                        until("seat") {a.pitch?.canWrite==true && a.pitch!!.doc.child("variantOptions").optInt("innings",6)==6}
-                    }
-                    until("choose eight") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==8}
-                    picture(a,"change-innings",listOf(Offset(717f,427f)))
-                    until("restore nine") {a.pitch!!.live && a.pitch!!.doc.child("variantOptions").optInt("innings")==9}
-                    assertEquals(setOf("mode","variant"),posts.single().keySet())
-                    assertEquals("baseball",posts.single().str("variant"))
-                    assertEquals("invite",posts.single().str("mode"))
-                    fan.language.deviceChanged(listOf("de"))
-                    fan.openInvitation(code,watch=true)
-                    until("watch") {fan.pitch?.live==true}
-                    assertTrue(starts.isEmpty())
-                    b.language.deviceChanged(listOf("sv"))
-                    refusals.add(obj("code" to "variant","why" to "account","message" to "The server's English."))
-                    refusals.add(obj("code" to "options","options" to JSONArray(listOf("later")),"message" to "The server's English."))
-                    refusals.add(obj("code" to "away","message" to "The server's English."))
-                    b.openInvitation(code)
-                    for(refused in listOf("variant","options","away")) {
-                        until("refused $refused") {a.pitch!!.status==ModePitch.startRefused(refused)}
-                        assertEquals(Page.LOBBY,a.page)
-                        assertTrue(a.pitch!!.live && !a.pitch!!.stopped && a.pitch!!.n==0)
-                        a.pitch!!.start(stamp())
-                    }
-                    until("start") {games.all {it.page==Page.BOARD && it.pitch?.live==true}}
-                    assertEquals("",a.pitch!!.status)
-                    assertFalse(games.any {it.session.lesson})
-                    assertEquals("A",a.pitch!!.playingSide)
-                    assertEquals("B",b.pitch!!.playingSide)
-                    assertNull(fan.pitch!!.playingSide)
-                    assertEquals(3,joins.size)
-                    for(hello in joins) {
-                        assertEquals("local",hello.str("card"))
-                        assertEquals(3,hello.optInt("rev"))
-                        assertEquals(1,hello.optInt("moves"))
-                        assertEquals(1,hello.optInt("emotes"))
-                        assertEquals("baseball",hello.str("variant"))
-                        assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                        assertEquals("4.1.8+engines",hello.child("me").str("engine"))
-                    }
-                    assertEquals("4.1.8",starts.single().child("meta").str("version"))
-                    agree()
-                    picture(a,"opening")
-                    picture(b,"second")
-                    assertNull(a.moveEveryone(KubbMode.KUBB)) // neither lobby nor final
-                    assertEquals(1,posts.size)
-                    until("picker contents") {games.all {it.showEmotes && it.known.size==2 && "wave-1" in it.owned}}
-                    for(player in listOf(a,fan)) {
-                        picture(player,if(player===fan)"watch" else "player",listOf(Offset(1082f,722f)))
-                        assertEquals(Page.PICK,player.page)
-                        val pages=PitchSocial.pickerPages(player.known.map {it.str("id")},player.favorites,player.owned)
-                        assertEquals(listOf(listOf("wave-2"),listOf("wave-1")),pages)
-                        player.back()
-                    }
-                    a.sendEmote("wave-2")
-                    until("player reaction") {fan.bubble?.id=="wave-2" && b.bubble?.role=="opponent"}
-                    fan.sendEmote("wave-1")
-                    until("watcher reaction") {games.all {it.bubble?.role=="spectator" && it.bubble?.id=="wave-1"}}
-                    agree()
-                    var clock=10.0
-                    suspend fun lag() {
-                        assertEquals(0,a.pitch!!.seq)
-                        // A legal throw-off may tie. Play the next round as
-                        // well, with deliberately distinct timings on the two sides.
-                        for(round in 0..3) {
-                          val before=games.first().pitch!!.seq
-                          repeat(2) {
-                            until("lag") {games.any {it.session.ready}}
-                            val player=games.first {it.session.ready}
-                            val dial=player.session.state.child("dial").child("timing")
-                            val back=dial.num("back")
-                            val stop=if(it==0)dial.num("stop") else 5.0+round*2.0
-                            val power=clock+back/dial.num("descent")
-                            player.pressed(clock)
-                            player.pressed(power)
-                            player.pressed(power+(back+stop)/dial.num("sweep"))
+                agree()
+                picture(a,"opening")
+
+                // emotes: a player's and a watcher's, each on everybody's screen
+                p.until("emotes") {games.all {it.showEmotes && it.known.size==2 && "wave-1" in it.owned}}
+                a.sendEmote("wave-2")
+                p.until("a player's") {fan.bubble?.id=="wave-2" && b.bubble?.role=="opponent"}
+                fan.sendEmote("wave-1")
+                p.until("a watcher's") {games.all {it.bubble?.role=="spectator" && it.bubble?.id=="wave-1"}}
+
+                var clock=10.0
+                suspend fun lag() {
+                    // a legal throw-off may tie: then both throw again
+                    for(round in 0..5) {
+                        p.until("both may throw") {a.session.ready && b.session.ready}
+                        for((i,g) in listOf(a,b).withIndex()) {
+                            val dial=g.session.state.child("dial").child("timing")
+                            val back=dial.num("back");val power=clock+back/dial.num("descent")
+                            g.pressed(clock);g.pressed(power)
+                            g.pressed(power+(back+if(i==0)dial.num("stop") else 5.0+round*2.0)/dial.num("sweep"))
                             clock+=10.0
-                            until("commit") {games.all {g->g.pitch!!.seq>before+it && !g.session.busy}}
-                          }
-                          until("reveal") {games.all {it.pitch!!.seq>=before+4 && it.pitch!!.live && !it.session.busy}}
-                          agree()
-                          if(games.all {it.session.kind=="variant"})return
-                          assertTrue(games.all {it.session.kind=="togo"})
                         }
-                        fail("opening remained tied")
+                        p.until("both have thrown") {games.all {it.pitch!!.seq>=2*(round+1) && it.pitch!!.live && !it.session.busy && it.pitch!!.togo?.held.isNullOrEmpty()}}
+                        agree()
+                        if(games.all {it.session.kind=="variant"})return
+                        assertTrue(games.all {it.session.kind=="togo"})
                     }
-                    lag()
-                    picture(games.single {it.session.local},"order")
-                    games.single {it.session.local}.session.act(obj("type" to "variant","act" to "choose","bat" to "last"))
-                    until("order") {games.all {it.pitch!!.live && !it.session.busy && it.session.kind=="throw"}}
-                    agree()
-                    val actor=games.single {it.session.local}
-                    picture(actor,"batting")
-                    assertTrue(actor.session.usesHand)
-                    actor.resign()
-                    until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
-                    agree()
-                    picture(fan,"final")
-                    assertEquals(listOf(KubbMode.KUBB,KubbMode.POWER,KubbMode.SPEED,KubbMode.MANY),a.transferChoices(a.pitch!!))
-                    assertTrue(b.transferChoices(b.pitch!!).isEmpty())
-                    assertTrue(fan.transferChoices(fan.pitch!!).isEmpty())
-                    fan.baseballAgain()
-                    b.baseballAgain()
-                    until("again") {games.all {it.page==Page.BOARD && it.pitch!!.n==2}}
-                    assertEquals(2,starts.size)
-                    assertEquals(9,b.session.need.child("variant").optInt("innings"))
-                    agree()
-                    lag()
-                } finally {joinGate.countDown();games.forEach {it.close()}}
+                    fail("the throw for first stayed tied")
+                }
+                lag()
+                games.single {it.session.local}.session.act(obj("type" to "variant","act" to "choose","bat" to "last"))
+                p.until("order") {games.all {it.pitch!!.live && !it.session.busy && it.session.kind=="throw"}}
+                agree()
+                val actor=games.single {it.session.local}
+                picture(actor,"batting")
+                assertTrue(actor.session.usesHand)
+                actor.resign()
+                p.until("finish") {games.all {it.page==Page.END && it.pitch!!.live}}
+                agree()
+                picture(fan,"final")
+                assertEquals(listOf(KubbMode.KUBB,KubbMode.POWER,KubbMode.SPEED,KubbMode.MANY),a.transferChoices(a.pitch!!))
+                assertTrue(b.transferChoices(b.pitch!!).isEmpty())
+                assertTrue(fan.transferChoices(fan.pitch!!).isEmpty())
+                // anybody who played may ask for another
+                b.baseballAgain()
+                p.until("again") {games.all {it.page==Page.BOARD && it.pitch!!.n==2}}
+                assertEquals(9,b.session.need.child("variant").optInt("innings"))
+                agree()
             }
-        } finally {server.shutdown();dir.deleteRecursively()}
+        } finally {runBlocking(Dispatchers.Main) {p.close()}}
     }
+
+    /** One pitch, any game: the host picks, and everybody there comes along, those who watch too. */
+    @Test fun everybodyPlaysSomethingElse() {
+        val p=PlayedPitch("baseball")
+        try {
+            runBlocking(Dispatchers.Main) {
+                val a=p.player("a","Rapid Redwood");a.openInvitation(p.code)
+                p.until("host") {a.pitch?.canWrite==true && a.pitch!!.mySeat()!=null}
+                val b=p.player("b","Early Elder");b.openInvitation(p.code)
+                p.until("friend") {b.pitch?.canWrite==true && b.pitch!!.mySeat()!=null}
+                val fan=p.player("fan","Kind Kapok");fan.openInvitation(p.code,watch=true)
+                p.until("watcher") {fan.pitch?.live==true}
+                val games=listOf(a,b,fan)
+                for((i,mode) in listOf(KubbMode.POWER,KubbMode.SPEED,KubbMode.MANY,KubbMode.KUBB,KubbMode.BASEBALL).withIndex()) {
+                    assertFalse(b.pitch!!.playNext(mode),"only the host picks")
+                    p.until("writable for $mode") {a.pitch!!.canWrite}
+                    assertTrue(a.pitch!!.playNext(mode))
+                    p.until("everybody in $mode") {games.all {it.pitch!!.mode==mode && it.page==Page.LOBBY && it.pitch!!.live}}
+                    if(mode==KubbMode.KUBB)continue
+                    p.until("places in $mode") {(if(mode==KubbMode.SPEED || mode==KubbMode.MANY)ModePitch.racers(p.doc).size==2
+                        else listOf("A","B").all {side->p.doc.child("teams").strings(side).size==1}) && a.pitch!!.canWrite}
+                    if(a.pitch!!.race)a.pitch!!.startRace {stamp()} else a.pitch!!.start(stamp())
+                    p.until("$mode starts") {games.all {it.page==Page.BOARD && it.pitch!!.n>i-1 && it.pitch!!.n==p.n && it.pitch!!.live}}
+                    assertNull(fan.pitch!!.playingSide)
+                    if(mode==KubbMode.BASEBALL)p.until("one count for both throws to go") {
+                        games.all {it.session.need.optJSONObject("together")!=null && it.pitch!!.togo?.left!=null}}
+                    synchronized(p) {p.givesUp("A")}
+                    if(!p.over)p.givesUp("B")
+                    awaitEnd(p,games,mode)
+                }
+                assertEquals(setOf(p.code),games.map {it.pitch!!.code}.toSet())
+            }
+        } finally {runBlocking(Dispatchers.Main) {p.close()}}
+    }
+    private suspend fun awaitEnd(p:PlayedPitch,games:List<Game>,mode:KubbMode) =
+        p.until("$mode ends",60) {if(!p.over)p.skip(300);p.over && games.all {it.page==Page.END && it.pitch!!.live}}
 }
+private fun Pitch.mySeat()=ModePitch.sidesIn(doc.child("teams")).find {you in doc.child("teams").strings(it)}

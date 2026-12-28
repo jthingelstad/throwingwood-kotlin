@@ -66,13 +66,14 @@ class Controls(initial:Source) {
         return s.racing && s.mode!=Session.Mode.WATCH && !s.raceHeld && s.kind!="over" && s.variant.lane(me).let {it.isNull("out") && it.isNull("time")}
     }
 
+    /** Where a page's choice begins: what opened the page just left, else the page's own first. */
+    fun begin():Boolean {
+        val back=opener
+        opener=null
+        return back!=null && runCatching {back.focus.requestFocus()}.getOrDefault(false) || lead?.invoke()==true
+    }
     fun move(direction:Direction) {
-        if (select==null) {
-            val back=opener
-            opener=null
-            if(back!=null && runCatching {back.focus.requestFocus()}.getOrDefault(false)) return
-            if(lead?.invoke()==true) return
-        }
+        if (select==null && begin()) return
         if ((direction==Direction.DOWN || direction==Direction.UP) &&
             scrollPage?.invoke(direction==Direction.DOWN)==true) return
         val turn=sideways

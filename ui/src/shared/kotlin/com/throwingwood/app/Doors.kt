@@ -39,13 +39,13 @@ internal fun Game.arrive(p:JSONObject,mode:KubbMode) {
 /** The same pitch as a watcher: the player's place there is given up first. */
 internal fun Game.justWatch(r:Pitch) {
     r.leave(true)
-    if(r.modePitch)runTask {openInvitation(r.code,true,requireMode=r.mode)} else join(r.code,true)
+    runTask {openInvitation(r.code,true)}
 }
 
 /** JOIN THIS PITCH: the watcher leaves, and comes back to play (the web's joinPitch). */
 internal fun Game.joinToPlay(r:Pitch) {
     r.leave(true)
-    if(r.modePitch)runTask {openInvitation(r.code,requireMode=r.mode)} else join(r.code)
+    runTask {openInvitation(r.code)}
 }
 
 /** In front of the lobby, which is dimmed. */
@@ -136,7 +136,7 @@ internal fun Game.joinToPlay(r:Pitch) {
         }
         val left=((asked.optLong("retry",600_000)+59_999)/60_000).coerceAtLeast(1).toInt()
         val said=when {
-            why=="wrong"->tx("That is not it.")
+            why=="wrong"->tx("Wrong PIN.")
             why=="wait" && waits->tx(if(left==1)"Too many tries. Try again in {0} minute." else "Too many tries. Try again in {0} minutes.",tx.count(left))
             else->null
         }

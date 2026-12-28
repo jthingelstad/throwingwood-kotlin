@@ -120,10 +120,15 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
     fun headline(v:JSONObject,side:String,winner:String,player:String?):Head {
         val how=v.str("how")
         val won=winner.isNotEmpty() && winner==side
-        val other=v.laneIds().firstOrNull {it!=side} ?: "B"
+        val other=Races.rival(v,side)
         val title=if(winner.isEmpty())tx("Dead heat") else if(winner==player)tx("You win") else tx("{0} wins",name(winner))
         if(how=="dead heat")return Head(won,title,tx("Level to the last thousandth"))
         if(how=="time")return Head(won,title,tx("Most kubbs down at {0}",clock(v.optLong("limit",300000),0)))
+        if(v.isCrowd) {
+            if(player==null || won)return Head(won,title,if(how in listOf("last","out"))tx("The last one in") else "")
+            if(v.lane(side).str("out")=="early")return Head(false,tx("Early king"),tx("The king fell before your {0} kubbs",v.optInt("kubbs",5)))
+            return Head(false,title,tx("You came {0} of {1}",place(Races.front(v).indexOf(side)+1),v.laneIds().size))
+        }
         if(how in listOf("last","out","early")) {
             val mine=v.lane(side).str("out");val theirs=v.lane(other).str("out")
             if(player!=null && !won && (mine=="early" || how=="early"))
@@ -136,7 +141,7 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
     }
     /** The big number and the line under it: the player's time, or the winner's and how far they got. */
     fun time(v:JSONObject,side:String,winner:String,player:String?):Pair<String,String> {
-        val other=v.laneIds().firstOrNull {it!=side} ?: "B"
+        val other=Races.rival(v,side)
         val me=v.lane(side);val them=v.lane(other)
         if(!me.isNull("time"))return finish(me.at("time"),them.at("time")) to ""
         if(!me.isNull("out"))return tx("Out") to ""
@@ -148,18 +153,18 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
         return finish(them.at("time")) to if(player==null)"" else tx("{0}'s time. {1}.",name(other),got)
     }
     /** A lane's time at each kubb and the king, and whether it was there first. */
-    fun splits(me:JSONObject,them:JSONObject)=List(6) {i->
+    fun splits(me:JSONObject,them:List<JSONObject>)=List(6) {i->
         fun at(l:JSONObject)=l.splits().getOrNull(i) ?: if(i==5)l.at("time") else null
-        val t=at(me);val o=at(them)
-        finish(t,o) to (t!=null && (o==null || t<o))
+        val t=at(me);val others=them.mapNotNull(::at)
+        finish(t,others.firstOrNull {finish(it)==finish(t)}) to (t!=null && others.all {t<it})
     }
     fun tooClose(v:JSONObject,row:JSONObject?,side:String):Head {
         val n=v.laneIds().size
         val place=if(v.isMany)v.lane(side).optInt("place") else 0
         return Head(false,tx("Too close to call"),listOfNotNull(
-            tx("Closer than the connection can tell apart, so nobody wins."),
+            tx("Nobody wins this one."),
             tx("You came {0} of {1}.",place(place),n).takeIf {place>2},
-            tx(if(n==2)"You are both paid for playing." else "Everyone is paid for playing.").takeIf {(row?.optInt("chips") ?: 0)>0}).joinToString(" "))
+            tx(if(n==2)"Everyone gets chips." else "Everyone gets chips.").takeIf {(row?.optInt("chips") ?: 0)>0}).joinToString(" "))
     }
 
     // ---------- Kubb 99

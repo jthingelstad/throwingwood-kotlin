@@ -34,8 +34,8 @@ fun Game.sceneName(id:String)=phrases(scenes.find {it.str("id")==id}?.str("name"
     }
 }
 /** The bots as the web's card says them. */
-private val botLines=mapOf("beginner" to "Tosses its kubbs and misses plenty. Good for learning.",
-    "club" to "Hits its share and drops its kubbs in loose groups.","pro" to "Rarely misses. Drops tight groups. Bring your best.")
+private val botLines=mapOf("beginner" to "Misses plenty.",
+    "club" to "A fair fight.","pro" to "Rarely misses.")
 private val Seam=Color(0xffecd09a)
 /** Your own pitch before a match, laid out as the web's (src/ui/backyard.js): the teams, the sides and this
  *  game's options, one under the other on a phone; on a wide window side by side, with the options open. */

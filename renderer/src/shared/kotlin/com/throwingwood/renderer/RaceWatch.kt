@@ -20,13 +20,14 @@ class RaceWatch(var lane:String?=null,private var since:Long=-1_000_000_000L) {
         for(id in v.laneIds()) {
             val a=before.lane(id);val b=v.lane(id)
             val worth=if(!b.isNull("out") && a.isNull("out"))5 else if(b.optInt("cracks")>a.optInt("cracks"))4
-                else if(b.optInt("clears")>a.optInt("clears"))3 else 0
+                else if(b.optInt("clears")>a.optInt("clears"))3
+                else if(v.isCrowd && Races.progress(b,v.optInt("kubbs",5))>Races.progress(a,v.optInt("kubbs",5)))2 else 0
             if(worth>0)hot[id]=Hot(now,worth)
         }
     }
     /** How much there is to see in a lane now. */
     private fun worth(v:JSONObject,id:String,t:Long,now:Long)=
-        maxOf(hot[id]?.takeIf {now-it.at<FRESH}?.worth ?: 0,Races.danger(v,id,t)*2)
+        maxOf(hot[id]?.takeIf {now-it.at<FRESH}?.worth ?: 0,if(v.isMany)Races.danger(v,id,t)*2 else 0)
     /** The lane to show now. [t]: ms since GO; [now]: any steady clock, ms; [away]: whether a lane's person is gone. */
     fun at(v:JSONObject,t:Long,now:Long,away:(String)->Boolean):String {
         if(v!==was)note(v,now)

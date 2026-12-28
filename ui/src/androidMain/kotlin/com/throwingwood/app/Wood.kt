@@ -110,6 +110,7 @@ fun android.content.Context.share(t:String) {
     val tabs=g.tabs()
     val focus=LocalFocusManager.current
     val inputMode=LocalInputModeManager.current
+    val view=androidx.compose.ui.platform.LocalView.current
     val c=g.controls
     if(c.source.glyphs!=null) {
         g.revision
@@ -118,6 +119,8 @@ fun android.content.Context.share(t:String) {
             if(menu) {
                 inputMode.requestInputMode(InputMode.Keyboard)
                 withFrameNanos { }
+                // the board gave the window's focus up, and nothing in it can be chosen without
+                if(!view.hasFocus()) {view.requestFocus();c.begin()}
                 if(c.select==null)c.move(com.throwingwood.input.Direction.FORWARD)
             } else focus.clearFocus(true)
         }

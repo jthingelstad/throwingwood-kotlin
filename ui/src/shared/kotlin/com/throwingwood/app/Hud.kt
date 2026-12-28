@@ -258,25 +258,6 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
         }
         if(s.kind=="over")return@Column
         val room=g.pitch
-        val lost=if(s.mode==Session.Mode.ONLINE && !s.busy && s.kind=="togo")room?.lostOpening(n) else null
-        if(room!=null && lost!=null) {
-            val game=room.n
-            val round=n.optInt("round")
-            Column(Modifier.outline(Paper).padding(12.dp),Arrangement.spacedBy(8.dp)) {
-                Title(tx("Opening throw lost"),20)
-                Copy(tx("The other team wins this match."))
-                Line {
-                    Act(tx("Resign"),mod=Modifier.weight(1f),color=Gold) {
-                        if(g.pitch===room && room.n==game && s.need.optInt("round")==round &&
-                            !s.busy && room.lostOpening(s.need)==lost) {
-                            s.act(obj("type" to "resign","side" to lost))
-                        }
-                    }
-                    Quiet(tx("Home")){g.home()}
-                }
-            }
-            return@Column
-        }
         if(room!=null && room.modePitch && !room.race && room.live && room.playingSide!=null &&
             s.mode==Session.Mode.ONLINE && !s.busy && s.kind in listOf("togo","throw","variant")) {
             WeekChoice(g,room)

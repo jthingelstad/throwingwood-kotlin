@@ -7,10 +7,17 @@ import org.json.JSONObject
 
 /** A link resolves against the API before the WebSocket is opened. The server
  * checks the signed card again on every join, including observers. */
+/** The record of a pitch as the api gave it, to somebody [signed] in or not. */
+internal class HeardPitch(val record:JSONObject,val signed:Boolean,private val at:Long) {
+    fun fresh(code:String,signed:Boolean)=record.takeIf {it.str("code")==code && this.signed==signed && System.currentTimeMillis()-at<20_000}
+}
+/** A pitch plays any mode, and its record names the one played now: a call about a pitch says it
+ * knows them all, or that pitch answers as one that is not there (API.md "Modes"). */
+internal const val ANY_MODE="variant=any"
 suspend fun Game.pitchRecord(code:String):JSONObject {
     require(Transport.validCode(code))
     val record=if(localGames==null)api.send("pitch/$code") else api.send("pitch/$code?variant=any")
-    return record.getJSONObject("pitch").also {require(it.str("code")==code)}
+    return record.getJSONObject("pitch").also {require(it.str("code")==code);heardPitch=HeardPitch(it,signed,System.currentTimeMillis())}
 }
 
 /** What a tag names. A build with modes knows every one, and a mode's pitch answers only to that. */
@@ -35,36 +42,13 @@ suspend fun Game.stagedLink(code:String,requiresBaseball:Boolean):SharedLink {
     }
 }
 
-suspend fun Game.createBaseballPitch(innings:Int)=createPitch(KubbMode.BASEBALL,innings)
-
-suspend fun Game.createPitch(mode:KubbMode,innings:Int=6) {
-    onlineRefusal()?.let {error=it;return}
-    if(!modeAccess(mode)) {error=ModePitch.PAUSED;return}
-    val owner=accountId
-    val from=page
-    require(innings in 6..9)
-    // one that lasts for an account, a Quick Pitch for a guest
-    val body=if(signed)obj("mode" to "invite") else obj("quick" to true)
-    if(mode==KubbMode.KUBB)body.put("scene","day").put("name",JSONObject.NULL) else body.put("variant",mode.id)
-    mode.named?.let {body.put("game",it)}
-    val record=try {api.send("pitches","POST",body).getJSONObject("pitch")} catch(e:Refusal) {
-        // paused since this app last asked
-        if(e.message!="variant")throw e
-        if(from==page)error=ModePitch.PAUSED
-        return
-    }
-    if(owner!=accountId || from!=page)return
-    enterBaseball(record,make=true,innings=innings,mode=mode)
-}
-
 fun Game.enterBaseball(record:JSONObject,watch:Boolean=false,pin:String="",make:Boolean=false,innings:Int=6,mode:KubbMode=KubbMode.BASEBALL) {
-    val code=record.str("code")
-    if(!Transport.validCode(code) || if(mode==KubbMode.KUBB)!record.isNull("variant") else !mode.validRecord(record)) {error=ModePitch.UPDATE;return}
+    if(!Transport.validCode(record.str("code"))) {error=ModePitch.UPDATE;return}
     // A paused mode makes no pitch. Going back to one is for the pitch server to answer: it
     // alone knows the seats of a match that began before the pause, another device's too.
     if(localGames==null || make && !modeAccess(mode)) {error=ModePitch.PAUSED;return}
     detail=record
-    join(code,watch,pin,make,ModePitch(accountId,mode,innings,localGames?.computers.orEmpty()))
+    join(record.str("code"),watch,pin,make,ModePitch(accountId,mode,innings,localGames?.computers.orEmpty()))
 }
 
 suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",requireBaseball:Boolean=false,requireMode:KubbMode?=if(requireBaseball)KubbMode.BASEBALL else null) {
@@ -79,15 +63,15 @@ suspend fun Game.openInvitation(code:String,watch:Boolean=false,pin:String="",re
     val record=pitchRecord(code)
     if(accountId!=owner || from!=page)return
     val mode=KubbMode.of(record.str("variant","kubb"),record.str("game"))
-    if(mode==null || requireMode!=null && mode!=requireMode)error=ModePitch.UPDATE
-    else if(mode==KubbMode.KUBB && requireMode==null)join(code,watch,pin)
+    // a pitch plays any game, and its host may have picked another since the link was sent
+    if(mode==null)error=ModePitch.UPDATE
     else enterBaseball(record,watch,pin,mode=mode)
 }
 
 /** PLAY AGAIN is everybody's but an observer's, as on the web: who waits for a side may ask too. */
 fun Game.baseballAgain() {
     val r=pitch ?: return
-    if(r.invite==null || !r.canWrite || r.observer || session.mode!=Session.Mode.ONLINE ||
+    if(!r.canWrite || r.observer || session.mode!=Session.Mode.ONLINE ||
         session.kind!="over" || !modeAccess(r.mode))return
     // Kubb 99's next race waits in the lobby for its host's START
     if(r.many) {if(r.mine)r.edit("backToLobby",obj("n" to r.n,"win" to session.winner));return}
@@ -108,10 +92,9 @@ fun invitationCode(input:String):String? {
 }
 
 internal fun Game.baseballLink(code:String):String {
-    val mode=pitch?.mode ?: KubbMode.BASEBALL
     val base=if(api.endpoints.local)api.endpoints.site else "https://play.throwingwood.com"
-    if(mode==KubbMode.KUBB)return "$base/p/$code"
-    return "$base/p/$code?variant=${mode.id}"+mode.game?.let {"&game=$it"}.orEmpty()
+    // the pitch's own link, naming no game: the host may pick another before it is opened
+    return "$base/p/$code"
 }
 fun Game.baseballInvite(code:String)=
     Messages(language.effective)("sharePitch.modeMessage","name" to title(pitch?.mode ?: KubbMode.BASEBALL))+"\n"+baseballLink(code)

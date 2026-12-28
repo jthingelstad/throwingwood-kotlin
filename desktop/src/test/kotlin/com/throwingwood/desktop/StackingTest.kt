@@ -15,15 +15,14 @@ import kotlin.test.*
  * card starts Off, the words, a pitch keeps it at the document's top level , and a match started with it on is a stacking match.
  */
 class StackingTest {
-    private val jamie = "When thrown kubbs touch in the opposing half, stand them together as a stack " +
-        "where they landed, making them easier to knock down."
+    private val jamie = "Touching kubbs get stacked."
 
     private fun Engine.pitch(method: String, args: JSONObject) = call("pitch.$method", args).opt("value")
     private fun Engine.rows() = (pitch("optionRows", obj("scene" to "day", "pitch" to true)) as JSONObject)
         .getJSONArray("rows").let { a -> List(a.length()) { a.getJSONArray(it).getString(0) } }
 
     @Test fun theCardHasItAfterThrowForFirst() = EngineCatalog().use { catalog ->
-        assertEquals(listOf("4.1"), catalog.carries)
+        assertEquals(listOf("4.3"), catalog.carries)
         val keys = catalog.engine().rows()
         assertEquals(keys.indexOf("togo") + 1, keys.indexOf("stacking"))
     }

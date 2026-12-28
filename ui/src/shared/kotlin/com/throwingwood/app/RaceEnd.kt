@@ -57,8 +57,8 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
 /** Each lane's time at every kubb and the king, the faster of the two marked, and its batons. */
 @Composable internal fun Splits(v:JSONObject,side:String,words:RaceWords,size:Float,color:Color,fast:Color,room:Dp=360.dp) {
     val tx=LocalPhrases.current
-    val lanes=listOf(side)+v.laneIds().filter {it!=side}
-    val splits=lanes.map {id->words.splits(v.lane(id),v.lane(lanes.first {it!=id}))}
+    val lanes=if(v.isCrowd)Races.front(v) else listOf(side)+v.laneIds().filter {it!=side}
+    val splits=lanes.map {id->words.splits(v.lane(id),lanes.filter {it!=id}.map(v::lane))}
     // a whole name, on two lines where one is too short for it
     val name=(room.value*.16f).coerceIn(size*4.6f,size*9)
     val two=lanes.any {val n=words.name(it);' ' in n && n.length*size*.58f>name}
@@ -111,7 +111,7 @@ private class Column99(val head:String,val start:Boolean=false,val cells:List<Pa
     val player=g.racer
     val winner=s.winner
     val many=v.isMany
-    val side=player ?: if(many)"" else winner.ifEmpty {v.str("lane","A")}
+    val side=player ?: if(many)"" else winner.ifEmpty {v.str("lane").ifEmpty {"A"}}
     // between people the connection alone may have decided it, which only the server can say
     val room=g.pitch
     val checks=!early && room!=null && player!=null && Races.mayBeTooClose(v)

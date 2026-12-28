@@ -171,7 +171,8 @@ internal class EmailSteps(private val g:Game,private val entered:(JSONObject)->U
     val canEnter get()=!busy && code.length==6
 
     fun type(digits:String) {
-        if(busy)return
+        // the field's own echo of a code just used is not another try
+        if(busy || choice!=null)return
         // the wrong code's words stay until another is typed
         if(digits!=code && digits.isNotEmpty())said=""
         val full=digits.length==6 && code.length<6
@@ -210,7 +211,7 @@ internal class EmailSteps(private val g:Game,private val entered:(JSONObject)->U
     }
 }
 private const val WRONG_CODE="That code didn't work. Check the newest email."
-internal const val NO_SERVER="Could not reach the server. Check the connection and try again."
+internal const val NO_SERVER="Couldn't reach the server. Check the connection and try again."
 
 /** The step the player is on. [above] is what a platform offers before the address (Steam). */
 @Composable internal fun ColumnScope.EmailCard(g:Game,s:EmailSteps,first:Boolean=true,leave:()->Unit,above:(@Composable ColumnScope.()->Unit)?=null) {
@@ -225,7 +226,7 @@ internal const val NO_SERVER="Could not reach the server. Check the connection a
     } else if(!s.sent) {
         CardTitle(tx("Sign in"))
         if(above!=null)above()
-        Note(tx("We send a six-digit code to your email. No player ever sees your email."))
+        Note(tx("We'll email you a code. Players never see your email."))
         Label(tx("Email"),Modifier.padding(top=12.dp,bottom=6.dp))
         InkField(s.email,tx("Email"),Modifier.typedFirst(g,first).semantics {contentType=ContentType.EmailAddress},type=KeyboardType.Email,done=s::send) {
             if(!s.busy)s.email=it.trim().take(254)
@@ -249,12 +250,12 @@ internal const val NO_SERVER="Could not reach the server. Check the connection a
 
 /** Why a typed name will not do (the web's TYPED_WORDS, with the profile's own words for an unkind one). */
 internal val nameWords=mapOf(
-    "short" to "That name is too short.","long" to "That name is too long.","handle" to "A name cannot be an email or a handle.",
-    "link" to "A name cannot be a link.","character" to "Use letters, numbers, spaces and ' - . & only.","letter" to "A name needs a letter.",
-    "digits" to "That is a lot of numbers for a name.","punctuation" to "Put ' - . & between letters.","clean" to "Take out the extra spaces.",
-    "text" to "That is not a name.","default" to "That name is the game's own.","bot" to "Only bots are bots.",
+    "short" to "That name is too short.","long" to "That name is too long.","handle" to "No emails or handles.",
+    "link" to "No links.","character" to "Use letters, numbers, spaces and ' - . & only.","letter" to "A name needs a letter.",
+    "digits" to "Too many numbers.","punctuation" to "Put ' - . & between letters.","clean" to "Take out the extra spaces.",
+    "text" to "That isn't a name.","default" to "That name is the game's own.","bot" to "Only bots are bots.",
     "staff" to "That name sounds like it runs the game.","game" to "That name sounds like the game itself.",
-    "house" to "That is a house pitch's name.","unavailable" to "Names cannot be checked right now. Pick one instead.",
+    "house" to "That is a house pitch's name.","unavailable" to "Can't check names right now. Pick one instead.",
     "off" to "Pick a name the game makes.")
 internal const val UNKIND="Pick another name. That one isn't kind."
 internal const val NAME_MAX=24
@@ -309,15 +310,14 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
         }
     }
     CardTitle(tx("Your profile"))
-    Note(tx("This is what other players see."))
 
     Label(tx("Your name"),Modifier.padding(top=12.dp,bottom=6.dp))
     if(typed) {
         InkField(name,tx("Your name"),placeholder=tx("Type your name"),words=true,done={save()}) {name=it.take(NAME_MAX);refused="";offers=emptyList()}
         Note(tx(when {
             refused.isNotEmpty() -> refused
-            shape==null -> "Your real name or a nickname. We check every name is kind."
-            named -> "Looks good. It is checked when you save."
+            shape==null -> "Up to 24 letters. Keep it friendly."
+            named -> "Looks good."
             else -> nameWords[shape.str("why")] ?: UNKIND
         }),Modifier.padding(top=6.dp).semantics {liveRegion=LiveRegionMode.Polite})
         NameOffers(offers) {name=it;refused="";offers=emptyList()}
@@ -331,7 +331,7 @@ suspend fun Game.saveCard(name:String,king:String,city:JSONObject?=card.optJSONO
     Note(if(king.isEmpty())tx("{0} to pick from, swipe for more.",faces.size) else tx("{0}. {1} to pick from, swipe for more.",g.faceName(king,tx),faces.size),Modifier.padding(top=4.dp))
 
     CityPart(g,city,{Row(verticalAlignment=Alignment.CenterVertically) {
-        Label(tx("City"));Copy(" "+tx("(you can skip it)"),size=14)
+        Label(tx("City"));Copy(" "+tx("(optional)"),size=14)
     }}) {city=it}
     Said(tx(if(said.isEmpty() && named && king.isEmpty())"Pick a king to save." else said))
     CardFoot(tx(if(g.card.length()==0)"LATER" else "BACK"),"card-back",{g.back()}) {

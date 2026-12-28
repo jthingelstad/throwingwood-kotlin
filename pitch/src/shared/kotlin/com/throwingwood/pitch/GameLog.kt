@@ -10,7 +10,7 @@ import org.json.JSONObject
  */
 object GameLog {
     const val TITLE="Your games"
-    const val EMPTY="Games you play or watch show here, with who was in them and where."
+    const val EMPTY="No games yet."
     const val WATCHED="Watched"
     const val WON="Won"
     const val LOST="Lost"

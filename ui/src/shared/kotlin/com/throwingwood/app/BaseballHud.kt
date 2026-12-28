@@ -360,7 +360,6 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
     ParkCard(low) {
         Eyebrow(tx("The lag"))
         CardHead(tx("You won the lag"),if(low)27 else 32,Modifier.padding(top=2.dp,bottom=6.dp))
-        Copy(tx("Your baton came to rest closest to the king."),color=BB_INK,size=16)
         Row(Modifier.fillMaxWidth().padding(top=if(low)10.dp else 14.dp,bottom=if(low)8.dp else 12.dp),Arrangement.spacedBy(12.dp)) {
             @Composable fun pick(bat:String,title:String,line:String,color:Color,mod:Modifier)=
                 Column(mod.weight(1f).heightIn(min=if(low)60.dp else 72.dp).press(true,"bat-$bat") {send(bat)}.plateShadow(6,3).outline(color,6)

@@ -8,15 +8,15 @@ import com.throwingwood.engine.*
  */
 object AccountWords {
     val WORDS=mapOf(
-        "bad-email" to "That does not look like an email address.",
-        "turnstile" to "The check did not go through. Try again.",
+        "bad-email" to "That doesn't look like an email address.",
+        "turnstile" to "The check didn't go through. Try again.",
         "slow-down" to "Too many tries. Wait a few minutes and try again.",
         "expired" to "That code or link has run out. Send a new one, or start again on the TV.",
-        "bad-code" to "That code is not right. Check the mail and try again.",
-        "bad-name" to "That name cannot be used. Shuffle for another.",
+        "bad-code" to "That code isn't right. Check the mail and try again.",
+        "bad-name" to "That name can't be used. Shuffle for another.",
         "bad-king" to "Pick one of the kings.",
         "bad-city" to "Pick a city from the list.",
-        "accounts-off" to "Accounts are not open yet.",
+        "accounts-off" to "Accounts aren't open yet.",
     )
     /** What [refusal] says to the player, with any names the api suggests; null for any other refusal. */
     fun of(refusal: Refusal, label:(String)->String={it}): String? = WORDS[refusal.payload.str("error")]?.let { words ->

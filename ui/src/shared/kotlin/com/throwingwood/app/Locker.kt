@@ -62,7 +62,7 @@ fun Game.star(id:String) {
             } while(changed)
         } catch(e:CancellationException) {throw e}
         catch(_:Exception) {
-            toast="That did not work. Try again."
+            toast="That didn't work. Try again."
             if(owner==accountId)loadRewards()
         } finally {starring=false}
     }

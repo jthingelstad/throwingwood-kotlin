@@ -22,12 +22,12 @@ import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Making a pitch, as the web's card (src/ui/make-pitch.js): the scene, a name, who can find it and a
-// PIN, over the pitch it makes. A guest starts a Quick Pitch: the scene only.
+// Making a pitch, as the web's card (src/ui/make-pitch.ts): a name, who can find it and a PIN. A pitch
+// is where people play: what they play there and its scene are picked on it, game by game. Hosting
+// takes an account; a guest joins with a link.
 
 /** What the maker has chosen so far. It outlives the page: signing in, or the lesson a first host is given, comes between. */
-class PitchDraft(scene:String) {
-    var scene by mutableStateOf(scene)
+class PitchDraft {
     var name by mutableStateOf("")
     var mode by mutableStateOf("invite")
     var point by mutableStateOf<JSONObject?>(null)
@@ -38,16 +38,74 @@ class PitchDraft(scene:String) {
     var refused by mutableStateOf("")
     var offers by mutableStateOf(emptyList<String>())
     var busy by mutableStateOf(false)
+    /** Made to play a friend: its link is sent next. */
+    var invite=false
 }
+/** What a player on the way to a pitch does there first: picks one of [games], and sends the link when they
+ *  came to play a friend. */
+internal class Coming(val games:List<KubbMode>,val invite:Boolean)
+
 /** NEW PITCH. */
 fun Game.newPitch() {
-    draft=PitchDraft(backyard.scene)
+    draft=PitchDraft()
     push(Page.MAKE)
+}
+/** The games of the mode Home is at that can be played now. */
+private fun Game.gamesHere()=homeMode.games.filter {it==KubbMode.KUBB || modeAccess(it)}
+
+/** PLAY A FRIEND: they come to this player's own Backyard, with the mode Home is at. */
+internal fun Game.playFriend() {
+    val games=gamesHere()
+    if(games.isEmpty())return notice(ModePitch.PAUSED,"","friend")
+    onlineRefusal()?.let {error=it;return}
+    if(!signed)return friendSignIn()
+    runTask {
+        val from=page
+        val yard=try {api.home.backyard()} catch(e:CancellationException) {throw e} catch(_:Exception) {
+            if(page==from)notice("Your Backyard didn't open","Check your connection, then try again.","friend","TRY AGAIN") {playFriend()}
+            return@runTask
+        }
+        if(page!=from)return@runTask
+        val code=yard?.str("code").orEmpty()
+        // no player card, so no Backyard: a pitch of its own
+        if(!Transport.validCode(code)) {newPitch();draft.invite=true}
+        else goTo(checkNotNull(yard),games,invite=true)
+    }
+}
+/** A guest asked to host: an account does, and their friends need none. */
+private fun Game.friendSignIn()=if(accounts && enabled("accounts"))
+    notice("Play a friend","Sign in to invite friends. They don't need an account.","friend","SIGN IN") {push(Page.ACCOUNT)}
+    else notice("Play a friend","Sign in to invite friends. They don't need an account.","friend")
+/** A few words over the page, HOME, and [act]. */
+internal fun Game.notice(title:String,text:String,id:String,act:String="",go:()->Unit={})=show(phrases(title)) {
+    val tx=LocalPhrases.current
+    Heading(tx(title),28,Modifier.padding(end=30.dp).semantics {heading()})
+    if(text.isNotEmpty())Copy(tx(text),Modifier.padding(top=8.dp))
+    CardFoot(tx("HOME"),"$id-home",{over=null}) {if(act.isNotEmpty())FootButton(tx(act),"$id-go") {over=null;go()}}
+}
+/** Into this player's own pitch, new or their Backyard, with what to do there. */
+internal fun Game.goTo(record:JSONObject,games:List<KubbMode>,pin:String="",invite:Boolean=false) {
+    val first=games.firstOrNull() ?: KubbMode.KUBB
+    detail=record
+    join(record.getString("code"),pin=pin,make=true,
+        invite=localGames?.let {ModePitch(accountId,first,it.innings,it.computers)})
+    if(pitch?.code==record.str("code"))coming=Coming(games,invite)
+}
+/** In the lobby of the pitch they were on the way to: the game they came for, then the link when nobody is there. */
+internal fun Game.arrived(r:Pitch) {
+    val c=coming ?: return
+    if(!r.live || r.welcoming() || page!=Page.LOBBY)return
+    coming=null
+    fun link() {if(c.invite && r.members.objects().none {it.optBoolean("connected") && it.str("id")!=r.you})inviting=true}
+    if(!r.mine || r.observer || r.n!=0)return link()
+    if(c.games.size>1)return pickGame(c.games) {r.playNext(it,scene=sceneFor(it));link()}
+    c.games.firstOrNull()?.takeIf {it!=r.mode}?.let {r.playNext(it,scene=sceneFor(it))}
+    link()
 }
 
 private const val BAD_PIN="A PIN is four numbers. Or turn it off."
-private const val NAMELESS="Names cannot be checked right now. Leave it empty and the pitch goes by its tag."
-private const val UNREACHED="Could not reach the server. Check the connection and try again."
+private const val NAMELESS="Names can't be checked right now. Leave it empty and the pitch goes by its tag."
+private const val UNREACHED="Couldn't reach the server. Check the connection and try again."
 private const val NOT_MADE="Couldn't make the pitch. Try again."
 private const val NO_POINT="Set where it is: use your location or pick a town."
 private val makeWords=mapOf(
@@ -58,27 +116,26 @@ private val makeWords=mapOf(
 /** The page: the card over the picked scene's pitch, its foot always in view. */
 @Composable internal fun MakePitch(g:Game) {
     ClearOfBars(g)
-    Ground(g,g.draft.scene)
+    Ground(g,g.backyard.scene)
     Box(Modifier.fillMaxSize().background(Color(0x7316130f)).safeDrawingPadding().imePadding().padding(start=14.dp,top=10.dp,end=18.dp,bottom=14.dp),Alignment.TopCenter) {
         Column(Modifier.widthIn(max=480.dp).fillMaxWidth().appear().plateShadow(8,5).outline(Paper)) {MakeCard(g,g.draft)}
     }
 }
 @Composable private fun ColumnScope.MakeCard(g:Game,d:PitchDraft) {
     val tx=LocalPhrases.current
-    val quick=!g.signed
-    val typed=!quick && g.enabled("typedNames")
+    if(!g.signed)return SignInToMake(g)
+    val typed=g.enabled("typedNames")
     val shape=remember(d.name,typed) {if(!typed || d.name.isBlank())null else g.engine.call("names.typed",obj("kind" to "pitch","text" to d.name))}
     fun nameWord(why:String)=if(why=="unavailable" || why=="off")NAMELESS else nameWords[why] ?: UNKIND
     fun make() {
         if(d.busy)return
         d.said=""
-        val pin=if(quick || !d.locked)"" else d.pin
-        if(!quick && d.locked && pin.length!=4) {d.said=BAD_PIN;return}
-        if(!quick && d.mode=="nearby" && d.point==null) {d.said=NO_POINT;return}
+        val pin=if(d.locked)d.pin else ""
+        if(d.locked && pin.length!=4) {d.said=BAD_PIN;return}
+        if(d.mode=="nearby" && d.point==null) {d.said=NO_POINT;return}
         if(shape!=null && !shape.optBoolean("ok")) {d.refused=nameWord(shape.str("why"));return}
-        val data=if(quick)obj("quick" to true,"name" to JSONObject.NULL,"scene" to d.scene) else obj(
-            "name" to (shape?.str("text",d.name) ?: JSONObject.NULL),"scene" to d.scene,"mode" to d.mode,
-            "pin" to pin.ifEmpty {null},"point" to d.point.takeIf {d.mode=="nearby"})
+        val data=obj("any" to true,"name" to (shape?.str("text",d.name) ?: JSONObject.NULL),"mode" to d.mode,
+            "scene" to g.sceneFor(KubbMode.KUBB),"pin" to pin.ifEmpty {null},"point" to d.point.takeIf {d.mode=="nearby"})
         g.beforeHosting {
             d.busy=true
             g.runTask(false) {
@@ -86,8 +143,7 @@ private val makeWords=mapOf(
                     val p=g.api.send("pitches","POST",data).getJSONObject("pitch")
                     // left while it was being made: the pitch is in Yours
                     if(g.page!=Page.MAKE || g.draft!==d)return@runTask
-                    g.detail=p
-                    g.join(p.getString("code"),pin=pin,make=true)
+                    g.goTo(p,g.gamesHere(),pin,d.invite)
                 } catch(e:CancellationException) {throw e}
                 catch(e:Refusal) {
                     val why=e.payload.str("why")
@@ -104,50 +160,55 @@ private val makeWords=mapOf(
     // what it has to say stands last, often under the fold
     LaunchedEffect(d.said) {if(d.said.isNotEmpty()) {withFrameNanos { };scroll.animateScrollTo(scroll.maxValue)}}
     Column(Modifier.weight(1f,false).verticalScroll(scroll).padding(20.dp,16.dp,20.dp,16.dp)) {
-        CardTitle(tx("Make your pitch"))
-        Note(tx("Who can find it and the PIN are set for good. The scene can change later."))
-        Step(tx("Scene")) {
-            SceneTiles(g,d.scene) {d.scene=it}
-            if(typed) {
-                Row(Modifier.padding(top=10.dp),verticalAlignment=Alignment.CenterVertically) {Label(tx("Name"));Copy(" "+tx("(you can skip it)"),size=14)}
-                InkField(d.name,tx("Name"),placeholder=tx("Like Lakeside Lawn"),words=true,done={make()}) {d.name=it.take(NAME_MAX);d.refused="";d.offers=emptyList()}
-                Note(tx(when {
-                    d.refused.isNotEmpty() -> d.refused
-                    shape==null -> "Leave it empty and the pitch goes by its tag. We check every name is kind."
-                    shape.optBoolean("ok") -> "Looks good. It is checked when you save."
-                    else -> nameWord(shape.str("why"))
-                }),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
-                NameOffers(d.offers) {d.name=it;d.refused="";d.offers=emptyList()}
-            }
+        CardTitle(tx("New pitch"))
+        Note(tx("You can't change who can join or the PIN later."))
+        if(typed)Step(null) {
+            Row(verticalAlignment=Alignment.CenterVertically) {Label(tx("Name"));Copy(" "+tx("(optional)"),size=14)}
+            InkField(d.name,tx("Name"),placeholder=tx("Like Lakeside Lawn"),words=true,done={make()}) {d.name=it.take(NAME_MAX);d.refused="";d.offers=emptyList()}
+            Note(tx(when {
+                d.refused.isNotEmpty() -> d.refused
+                shape==null -> "No name? It goes by its tag."
+                shape.optBoolean("ok") -> "Looks good."
+                else -> nameWord(shape.str("why"))
+            }),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+            NameOffers(d.offers) {d.name=it;d.refused="";d.offers=emptyList()}
         }
-        if(quick)Step(tx("Quick Pitch")) {
-            Note(tx("For the friends you send the link to. It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others, nearby, or with a PIN."))
-            if(g.accounts && g.enabled("accounts"))Act(tx("SIGN IN"),"make-sign-in",Modifier,LocalSkin.current.field) {g.push(Page.ACCOUNT)}
-        } else {
-            Step(tx("Who can find it")) {
-                Segments(listOf("invite","open","nearby"),d.mode,Modifier.fillMaxWidth()) {d.mode=it;d.said=""}
-                Note(tx(when(d.mode) {
-                    "open" -> "Listed for everyone. Anyone can find it and join."
-                    "nearby" -> "Open, and listed near its place. Anyone close by can find it and join."
-                    else -> "Only people with the link can join."
-                }))
-                if(d.mode=="nearby")Place(g,d)
+        Step(tx("Who can find it")) {
+            Segments(listOf("invite","open","nearby"),d.mode,Modifier.fillMaxWidth()) {d.mode=it;d.said=""}
+            Note(tx(when(d.mode) {
+                "open" -> "Listed for everyone. Anyone can find it and join."
+                "nearby" -> "Open, and listed near its place. Anyone close by can find it and join."
+                else -> "Only people with the link can join."
+            }))
+            if(d.mode=="nearby")Place(g,d)
+        }
+        Step(null) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Label(tx("PIN to get in"),Modifier.weight(1f))
+                Segments(listOf("off","on"),if(d.locked)"on" else "off",Modifier.width(144.dp)) {d.locked=it=="on";d.said=""}
             }
-            Step(null) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Label(tx("PIN to get in"),Modifier.weight(1f))
-                    Segments(listOf("off","on"),if(d.locked)"on" else "off",Modifier.width(144.dp)) {d.locked=it=="on";d.said=""}
-                }
-                if(d.locked)CodeBoxes(d.pin,tx("PIN to get in"),Modifier.typedFirst(g).widthIn(max=248.dp),4,{make()}) {d.pin=it;d.said=""}
-                Note(tx("Anyone new needs the link and the PIN to play or watch, like a lock on the gate."))
-            }
+            if(d.locked)CodeBoxes(d.pin,tx("PIN to get in"),Modifier.typedFirst(g).widthIn(max=248.dp),4,{make()}) {d.pin=it;d.said=""}
+            Note(tx("Needed to play or watch."))
         }
         Said(tx(d.said))
     }
     Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal=3.dp).background(LocalSkin.current.header))
     Row(Modifier.fillMaxWidth().padding(20.dp,12.dp),Arrangement.SpaceBetween,Alignment.CenterVertically) {
         Quiet(tx("CANCEL"),"make-cancel",Modifier.padding(horizontal=10.dp)) {g.back()}
-        FootButton(tx(if(d.busy)"MAKING…" else if(quick)"START A QUICK PITCH" else "MAKE THE PITCH"),"make-pitch",enabled=!d.busy) {make()}
+        FootButton(tx(if(d.busy)"MAKING…" else "MAKE"),"make-pitch",enabled=!d.busy) {make()}
+    }
+}
+/** A guest's card: hosting takes an account, playing on the pitch does not. */
+@Composable private fun ColumnScope.SignInToMake(g:Game) {
+    val tx=LocalPhrases.current
+    Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(20.dp,16.dp)) {
+        CardTitle(tx("New pitch"))
+        Note(tx("Sign in to make a pitch. Your friends can play on it without an account."))
+    }
+    Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal=3.dp).background(LocalSkin.current.header))
+    Row(Modifier.fillMaxWidth().padding(20.dp,12.dp),Arrangement.SpaceBetween,Alignment.CenterVertically) {
+        Quiet(tx("CANCEL"),"make-cancel",Modifier.padding(horizontal=10.dp)) {g.back()}
+        if(g.accounts && g.enabled("accounts"))FootButton(tx("SIGN IN"),"make-sign-in") {g.push(Page.ACCOUNT)}
     }
 }
 /** One of the card's steps, under a line. */

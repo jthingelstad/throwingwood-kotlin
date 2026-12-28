@@ -156,7 +156,7 @@ class LanguagePreference(
     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Copy(tx("Which words are wrong, and what would you say instead?"))
         Field(tx("Feedback"),text,5) { text=it.take(1000) }
-        Copy(tx("This sends what you typed, your language and the game's version. It is kept privately and not published."),color=Muted,size=14)
+        Copy(tx("This sends your note, your language and the game's version. It stays private."),color=Muted,size=14)
         Act(tx("Send"),id="send",color=Gold,enabled=text.isNotBlank() && !g.busy) {
             g.runTask {
                 g.api.send("report","POST",feedback(text,"settings",KubbMode.KUBB,g.engine.version,g.api.client,g.language.effective))

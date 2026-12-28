@@ -8,11 +8,13 @@ import kotlin.math.*
 // verdict.js. The rules, and who won, are the engine's.
 
 /** The rivals' colours, in lane order; the player's own lane is gold. */
-private val RIVALS=intArrayOf(0x3b82f6,0xf08a24,0x8b5cf6,0x12a5a0,0xe64f9c,0x8a5a3c,0x64748b)
+private val RIVALS=intArrayOf(0x3b82f6,0xf08a24,0x8b5cf6,0x12a5a0,0xe64f9c,0x8a5a3c,0x64748b,0x7dd3fc,0xd8b4fe,0xfda4af,0x1e3a8a)
 fun JSONObject.lane(id:String)=child("lanes").child(id)
 fun JSONObject.laneIds()=child("lanes").keys().asSequence().sorted().toList()
 val JSONObject.isIn get()=length()>0 && isNull("out") && isNull("time")
 val JSONObject.isMany get()=has("many") && !isNull("many")
+/** King Race with more than two in it. */
+val JSONObject.isCrowd get()=!isMany && child("lanes").length()>2
 val JSONObject.cracksOut get()=child("many").optInt("cracksOut",3)
 val JSONObject.fieldMax get()=child("many").optInt("fieldMax",5)
 fun JSONObject.splits()=optJSONArray("splits")?.let {a->List(a.length()) {a.optLong(it)}}.orEmpty()
@@ -37,7 +39,7 @@ class Landing(val blocked:Int,val cracked:Int,val kept:List<String>,val stood:Li
 object Races {
     fun progress(lane:JSONObject,kubbs:Int)=max(lane.splits().size,kubbs-lane.optInt("left",kubbs))
     fun down(lane:JSONObject)=(5-lane.optInt("left",5)).coerceIn(0,5)
-    /** [me]: the lane this device races in, or null for a watcher, for whom the eighth lane is the gold one. */
+    /** [me]: the lane this device races in, or null for a watcher, for whom the last lane of a full race is the gold one. */
     fun colour(v:JSONObject,id:String,me:String?)=if(id==me)0xffd23f else RIVALS.getOrElse(max(0,v.laneIds().filter {it!=me}.indexOf(id))) {0xffd23f}
     /** Two people with one name in Kubb 99, told apart in the order of their lanes in the view itself. */
     fun tellApart(v:JSONObject):JSONObject {
@@ -138,12 +140,38 @@ object Races {
             pair[i]=(1 until n).map {all[(at+step*it).mod(n)]}.firstOrNull {live(it) && it !in pair}
         return List(2) {pair[it] ?: was.getOrNull(it)}
     }
+    /** King Race's lanes from the front: the engine's own order once it is over, else those who finished by their
+     *  time, then the most kubbs down and the sooner, then those out, the latest first (the web's raceOrder). */
+    fun front(v:JSONObject):List<String> {
+        val all=v.laneIds()
+        val given=v.optJSONArray("order")?.let {a->List(a.length()) {a.optString(it)}}.orEmpty().filter {it in all}.distinct()
+        if(given.size==all.size)return given
+        val kubbs=v.optInt("kubbs",5)
+        fun rank(l:JSONObject):LongArray {
+            if(!l.isNull("time"))return longArrayOf(0,l.optLong("time"),0)
+            if(!l.isNull("out"))return longArrayOf(2,-l.optLong("outAt"),0)
+            val n=progress(l,kubbs)
+            return longArrayOf(1,-n.toLong(),if(n>0)l.splits().getOrNull(n-1) ?: 0 else 0)
+        }
+        return all.map {it to rank(v.lane(it))}.sortedWith(compareBy({it.second[0]},{it.second[1]},{it.second[2]},{it.first})).map {it.first}
+    }
+    /** Whom [me] is measured against in King Race: the other lane, or of more than two the rival in front. */
+    fun rival(v:JSONObject,me:String)=(if(v.isCrowd)front(v) else v.laneIds()).firstOrNull {it!=me} ?: "B"
+    /** Whose pitch stands [n] places from [me] in King Race (1 to the right, -1 to the left). Everybody keeps the
+     *  same neighbours: a race of two has one, to the right. */
+    fun neighbour(v:JSONObject,me:String,n:Int):String? {
+        if(n==0)return null
+        if(!v.isCrowd)return v.laneIds().firstOrNull {it!=me}.takeIf {n==1}
+        val all=v.laneIds();val at=all.indexOf(me)
+        return if(at<0 || abs(n)*2-(if(n>0)1 else 0)>=all.size)null else all[(at+n).mod(all.size)]
+    }
     fun place(v:JSONObject,id:String)=v.lane(id).optInt("place",stillIn(v)+1)
     /** A race between people, where only the server can say whether the connection alone decided it. */
     fun people(v:JSONObject)=v.laneIds().count {!v.lane(it).optBoolean("cpu")}>1
     fun mayBeTooClose(v:JSONObject):Boolean {
         val lanes=v.laneIds().map(v::lane)
         return people(v) && when {
+            v.isCrowd -> lanes.count {!it.optBoolean("cpu") && !it.isNull("time")}>1
             v.isMany || v.str("how")=="out" -> lanes.all {!it.isNull("out")}
             v.str("how")=="time" -> lanes.all {it.isNull("out")}
             else -> lanes.all {!it.isNull("time")}

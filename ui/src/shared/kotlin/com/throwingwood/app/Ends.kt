@@ -118,11 +118,10 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
                     share?.let {add(Triple(tx("Share"),"share",it))}
                     if(pitch!=null && !pitch.observer)add(Triple(tx("Lobby"),"lobby") {pitch.edit("backToLobby",back!!)})
                 }
-                val other=pitch!=null && g.moving!==pitch && g.transferChoices(pitch).isNotEmpty()
+                val other=pitch!=null && g.transferChoices(pitch).isNotEmpty()
                 val ways=if(other)pair+Triple(tx("Something else"),"take-everyone",{if(!g.busy)g.elseCard(pitch!!)}) else pair
                 // four stand two by two, as the web's do
                 for(row in ways.chunked(if(ways.size==4)2 else 3))Line {for((t,id,go) in row)Act(t,id,Modifier.weight(1f)) {go()}}
-                if(pitch!=null && g.moving===pitch)TransferPicker(g,pitch)
                 Act(tx("Home"),"home",back=true) {g.home()}
             }
         }

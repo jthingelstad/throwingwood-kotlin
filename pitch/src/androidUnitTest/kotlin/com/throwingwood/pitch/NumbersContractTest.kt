@@ -14,15 +14,16 @@ class NumbersContractTest {
     private val numbers=JSONObject(javaClass.getResource("/words.json")!!.readText()).getJSONObject("numbers")
 
     private val held=mapOf<String,Number>(
-        "pitch.hostLateMs" to Tunes.HOST_LATE_MS,
         "pitch.pingMs" to Tunes.PING_MS, "pitch.firstRetryMs" to Tunes.FIRST_RETRY_MS,
         "pitch.retryMs" to Tunes.RETRY_MS, "pitch.retryMaxMs" to Tunes.RETRY_MAX_MS,
         "pitch.retryJitter" to Tunes.RETRY_JITTER, "emotes.playMs" to Tunes.EMOTE_PLAY_MS,
+        "aim.hz" to AimTune.HZ, "aim.delayMs" to AimTune.DELAY_MS,
+        "aim.holdMaxMs" to AimTune.HOLD_MAX_MS, "aim.staleMs" to AimTune.STALE_MS,
         "emotes.quick" to Tunes.EMOTE_PAGE, "emotes.favMax" to Tunes.FAV_MAX,
     )
     private val notHere=mapOf(
-        "Android and the desktop send no aim, and draw none of another's" to
-            setOf("aim.hz","aim.delayMs","aim.holdMaxMs","aim.staleMs"),
+        "The pitch throws for the computer, so no host before can still be acting" to
+            setOf("pitch.hostLateMs"),
         "OkHttp's protocol ping keeps the socket: it fails the socket when a ping's pong is late" to
             setOf("pitch.pongMs"),
         "a lobby write here waits on the socket, which a drop ends (no timer of its own)" to setOf("pitch.answerMs"),

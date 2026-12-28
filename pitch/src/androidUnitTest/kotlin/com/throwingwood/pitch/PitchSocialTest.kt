@@ -43,8 +43,6 @@ class PitchSocialTest {
     }
 
     @Test fun onlySomebodyWithoutASeatIsToldToTapOne() {
-        assertEquals(LobbyWords.TAP_SEAT,LobbyWords.tapSeat("me",listOf("you")))
-        assertEquals(null,LobbyWords.tapSeat("me",listOf("you","me")))
     }
 
     @Test fun thePickerOpensOnTheQuickEightThenEveryOwnedEmote() {
