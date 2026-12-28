@@ -429,15 +429,21 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     }
     private fun write(message: JSONObject) {
         check(canWrite)
+        editing=null
         sent=message.put("id",UUID.randomUUID().toString())
         send(message)
         update()
     }
-    fun edit(method: String,args: JSONObject) {
+    /** The change being written, made again when someone else wrote first: how, with what, and how often so far. */
+    private var editing: Triple<String,JSONObject,Int>?=null
+    /** A change to the lobby. Someone else's that came first is kept, and this one made on top of it (the web's `update`). */
+    fun edit(method: String,args: JSONObject)=edit(method,args,1)
+    private fun edit(method: String,args: JSONObject,tries: Int) {
         if (!canWrite) return
         val next=call(method,args.put("doc",doc)) as? JSONObject ?: return
         if(status==CHOOSE_SIDE)status="" // the sides are changing
         write(obj("t" to "set","base" to version,"doc" to next))
+        editing=Triple(method,args,tries)
     }
     /**
      * The host's first write on a new pitch, as the web's `made`: their own [options], and the [record]'s scene,
@@ -512,6 +518,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** The pitch's record changed (its scene): the pitch reads it again and sends the new document. */
     fun askRecord() { if(connected && !observer)send(obj("t" to "record")) }
     private val CHOOSE_SIDE="Choose a side first."
+    /** How often one change is written before "Try again" is said (the web's `tries`). */
+    private val EDIT_TRIES=5
     /** The host starts the next match: set by the app (it holds the clock). */
     var startAgain: () -> Unit = {}
     private var againFor=-1
@@ -996,7 +1004,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             "no" -> { doc=f.child("doc"); version=f.optInt("v"); sent=null
                 if(!validRoom())return stop(ModePitch.UPDATE)
                 // a place taken by itself is asked again on the new document, with nothing said
-                if(seating<0)status="The pitch changed. Try again."
+                val again=editing;editing=null
+                if(again!=null && again.third<EDIT_TRIES)edit(again.first,again.second,again.third+1)
+                else if(seating<0)status="The pitch changed. Try again."
             }
             "refused" -> {
                 own.find {it.id==f.str("id")}?.let {refuse(it,f)}
