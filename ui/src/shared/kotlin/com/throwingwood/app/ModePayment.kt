@@ -66,7 +66,7 @@ fun Game.asksGuest()=accounts && enabled("accounts") && !signed && !api.signedIn
             val live={ owner==g.gameOwner && access==g.badgeAccess() && g.page==Page.END &&
                 g.pitch===room && if(room!=null)room.n==lookup.n && !room.elsewhere && room.playingSide!=null
                 else s.track.str("uuid")==uuid }
-            ModeLedger.follow(lookup,{g.api.send(it)},live) { row=it;told(it) }
+            ModeLedger.follow(lookup,{g.api.send("account/games/match","POST",it)},live) { row=it;told(it) }
             if(live()) {
                 ended=true
                 if(row!=null)g.loadRewards()

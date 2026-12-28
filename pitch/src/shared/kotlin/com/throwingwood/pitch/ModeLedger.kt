@@ -3,7 +3,6 @@ package com.throwingwood.pitch
 import com.throwingwood.engine.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
-import java.net.URLEncoder
 
 /** The server's mode ledger. Never infer earnings from a local score, clock or replay. */
 object ModeLedger {
@@ -34,23 +33,17 @@ object ModeLedger {
         else -> Status.DONE
     }
 
-    /** A resumed pitch can have started several pages ago. Match the same
-     * server id, or pitch + match number, across every retry. */
-    suspend fun follow(key:Key,read:suspend (String)->JSONObject,live:()->Boolean,
-                       waits:List<Long> = listOf(0,4000,6000,10000,20000,35000,45000),
+    /** Asks for this one match (the web API's "What one match paid"), the same server id or
+     * pitch + match number on every try, never for pages of every game. */
+    suspend fun follow(key:Key,read:suspend (JSONObject)->JSONObject,live:()->Boolean,
+                       waits:List<Long> = listOf(3000,3000,4000,5000,7000,13000,25000,60000),
                        update:(JSONObject)->Unit) {
         suspend fun find():JSONObject? {
-            var cursor=""
-            repeat(5) {
-                if(!live())return null
-                val after=if(cursor.isEmpty())"" else "&cursor="+URLEncoder.encode(cursor,"UTF-8")
-                val page=read("account/games?variant=${key.mode.id}$after")
-                if(!live())return null
-                page.items("games").find(key::matches)?.let {return it}
-                cursor=page.str("next")
-                if(cursor.isBlank())return null
-            }
-            return null
+            if(!live())return null
+            val ask=if(key.id.isNotEmpty())obj("variant" to key.mode.id,"id" to key.id)
+                else obj("variant" to key.mode.id,"pitch" to key.code,"n" to key.n)
+            val row=read(ask).optJSONObject("game")
+            return row?.takeIf {live() && key.matches(it)}
         }
         var extra=false
         for(ms in waits) {

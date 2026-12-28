@@ -59,14 +59,10 @@ class GuestTest {
                         Game(dir.toFile(),local).use { game ->
                             val taught=Checkpoints(dir.toFile(),"hand-taught")
                             if(index==0) {
-                                game.make()
-                                assertTrue(game.session.lesson && game.session.guided)
-                                assertNull(game.pitch)
-                                game.home()
+                                // no lesson on the way to a pitch, not even for a new player
                                 assertFalse(taught.exists)
-                                assertEquals(0,creates.get())
-                                taught.save(obj("handTaught" to true))
                                 game.make()
+                                assertFalse(game.session.lesson)
                             } else {
                                 taught.clear()
                                 game.join("abcdefgh")
