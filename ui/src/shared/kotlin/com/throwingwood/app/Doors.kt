@@ -37,16 +37,18 @@ internal fun Game.arrive(p:JSONObject,mode:KubbMode) {
     join(p.str("code"),pin=p.str("pinCode"))
 }
 /** The same pitch as a watcher: the player's place there is given up first. */
-internal fun Game.justWatch(r:Pitch) {
+fun Game.justWatch(r:Pitch) {
     r.leave(true)
-    runTask {openInvitation(r.code,true)}
+    again(r.code,true)
 }
 
 /** JOIN THIS PITCH: the watcher leaves, and comes back to play (the web's joinPitch). */
-internal fun Game.joinToPlay(r:Pitch) {
+fun Game.joinToPlay(r:Pitch) {
     r.leave(true)
-    runTask {openInvitation(r.code)}
+    again(r.code,false)
 }
+/** Back on the pitch just left. A house has no record at the api, and nor has a pitch from before 3.0. */
+private fun Game.again(code:String,watch:Boolean)=runTask {if(!openCode(code,watch))join(code,watch)}
 
 /** In front of the lobby, which is dimmed. */
 @Composable internal fun Door(label:String,width:Dp=440.dp,content:@Composable ColumnScope.()->Unit)=
