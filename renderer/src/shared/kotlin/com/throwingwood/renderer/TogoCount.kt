@@ -30,19 +30,21 @@ class TogoCount {
     /** [count]: ms. [mine]: this device throws in it. [busy]: the hand swings. [letDown]: when it was last let down. */
     fun step(key:String,count:Int,clock:Clock?,mine:Boolean,busy:Boolean,letDown:Double?,now:Double):Step? {
         if(key!=this.key) {this.key=key;at=null;begun=null}
-        // the board stood still (a menu, another app): its own count begins again
+        // the board stood still (a menu, another app): its own count begins again, a swing cut off too
         val away=ticked?.let {now-it>GAP} ?: false
         ticked=now
         if(clock!=null)at=clock.left?.let {now+it}
-        else if(!busy && (!mine || away && begun==null))at=null
+        else if(!busy && away && !wentBy(letDown)) {at=null;begun=null}
+        else if(!busy && !mine)at=null
         else if(mine && at==null)at=now+LEAD+count/1000.0
         val go=at
         val t=go?.let {now-it}
         shown=number(t,count)
         if(!mine || busy || go==null || t==null || t<0)return null
-        val began=begun
-        return if(t>LATEST || began!=null && letDown!=null && letDown>=began)Step.Miss else Step.Start(if(t<.2)go else now)
+        return if(t>LATEST || wentBy(letDown))Step.Miss else Step.Start(if(t<.2)go else now)
     }
+    /** The swing started here was let down. */
+    private fun wentBy(letDown:Double?)=begun?.let {letDown!=null && letDown>=it} ?: false
     companion object {
         private const val LEAD=1.5
         private const val GO=.7
