@@ -6,6 +6,8 @@ import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.pitch.Checkpoints
+import com.throwingwood.pitch.EngineWords
+import com.throwingwood.pitch.KubbMode
 import com.throwingwood.renderer.*
 import org.json.JSONObject
 import java.io.File
@@ -35,6 +37,48 @@ class LocalGameTest {
                     assertEquals(Page.FEEDBACK,g.page)
                     g.back()
                 }
+            }
+        } finally {dir.deleteRecursively()}
+    }
+
+    /** An update onto a newer engine line leaves no RESUME that can never open: the player hears it once. */
+    @Test fun aGameFromAnOlderEngineIsToldOnceAndLetGo()=SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("old-kept").toFile()
+        fun older(file:String) {
+            val kept=Checkpoints(dir,file)
+            assertTrue(kept.exists,"$file is kept")
+            kept.save(kept.read().put("engine","4.1.7"))
+        }
+        Checkpoints(dir,"hand-taught").save(obj("handTaught" to true))
+        try {
+            local(dir).use { g ->
+                g.play();assertEquals("",g.error);g.home()
+                g.startMode(KubbMode.POWER);assertEquals("",g.error);g.home()
+            }
+            // the same engine line: both go on
+            local(dir).use { g ->
+                assertTrue(g.saveExists)
+                g.play();assertEquals("",g.error);assertEquals(Page.BOARD,g.page);g.home()
+                g.startMode(KubbMode.POWER,resume=true);assertEquals(Page.BOARD,g.page);g.home()
+            }
+            older("backyard-4");older("power-4")
+            local(dir).use { g ->
+                assertTrue(g.saveExists)
+                g.play()
+                assertEquals(EngineWords.OLD_SAVE,g.error)
+                assertEquals(Page.PLAY,g.page)
+                assertFalse(g.saveExists)
+                g.error=""
+                g.play()
+                assertEquals("",g.error);assertEquals(Page.BOARD,g.page)
+                g.home()
+                // a mode says so on its own card, which offers a new one
+                g.startMode(KubbMode.POWER,resume=true)
+                assertEquals("",g.error);assertEquals(Page.BASEBALL,g.page)
+                g.startMode(KubbMode.POWER)
+                assertEquals("",g.error);assertEquals(Page.BOARD,g.page);g.home()
+                g.startMode(KubbMode.POWER,resume=true)
+                assertEquals(Page.BOARD,g.page)
             }
         } finally {dir.deleteRecursively()}
     }

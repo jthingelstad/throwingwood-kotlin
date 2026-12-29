@@ -80,12 +80,21 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
         val file=file(mode,owner)
         return if(file.exists)runCatching {file.read()}.getOrNull() else null
     }
-    /** The revision of the rules of the game waiting in [mode], where it is no longer the one played:
-     *  that game cannot go on (the web's solo.js `changed`). Null when it can. */
+    /** The revision of the rules of the game waiting in [mode], where they or its engine are no longer
+     *  the ones played: that game cannot go on (the web's solo.js `changed`). Null when it can. */
     fun oldRules(mode:KubbMode,owner:String):Int? {
         revision
         if(mode==KubbMode.KUBB)return null
-        return kept(mode,owner)?.optInt("variantRev",mode.revision)?.takeIf {it!=mode.revision}
+        val game=kept(mode,owner) ?: return null
+        return game.optInt("variantRev",mode.revision).takeIf {it!=mode.revision || oldEngine(game)}
+    }
+    private fun oldEngine(game:JSONObject)=EngineCatalog.majorMinor(game.str("engine"))!=Supported.NEWEST
+    /** Lets go of a Kubb game an older engine began, which has no card of its own to say so. True when it did. */
+    fun droppedOld(owner:String):Boolean {
+        if(kept(KubbMode.KUBB,owner)?.let(::oldEngine)!=true)return false
+        file(KubbMode.KUBB,owner).clear()
+        revision++
+        return true
     }
     fun recent(mode:KubbMode,owner:String):List<JSONObject> {
         val h=history(mode,owner)
@@ -275,6 +284,11 @@ internal fun Game.startLocal(which:LocalGames.Target,resume:Boolean=false,scene:
         // said on the mode's own card, which offers a new one
         stage.selection=which.mode
         push(Page.BASEBALL)
+        return
+    }
+    if(resume && which==LocalGames.Target.KUBB && stage.droppedOld(gameOwner)) {
+        // told once; the next PLAY starts a new one
+        error=EngineWords.OLD_SAVE
         return
     }
     openLocal {
