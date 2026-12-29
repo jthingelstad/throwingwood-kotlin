@@ -5,8 +5,8 @@ import com.throwingwood.renderer.*
 import org.json.JSONObject
 
 /** Every word Baseball Kubb says, from the engine's view of it, the need and the two sides' names: the web's
- *  src/modes/baseball/words.js. */
-class BaseballWords(private val tx:Phrases,private val m:Messages,private val name:(String)->String) {
+ *  src/modes/baseball/words.js. [thrower]: whose throw it is, on a side of several. */
+class BaseballWords(private val tx:Phrases,private val m:Messages,private val thrower:String?=null,private val name:(String)->String) {
     class Flash(val word:String,val sub:String,val tone:String,val ms:Int)
     class Mark(val mark:String,val tone:String,val text:String)
     class Card(val eyebrow:String?,val title:String,val rows:List<Mark>,val go:String,val long:Boolean)
@@ -17,6 +17,8 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
     private fun halfOf(v:JSONObject)=tx("{0} of the {1}",tx(if(v.str("half")=="bottom")"Bottom" else "Top"),tx.place(v.optInt("inning",1)))
     private fun count(n:Int)=if(n in counts.indices)tx(counts[n]) else "$n"
     private fun many(n:Int,one:String)=count(n)+" "+tx(if(n==1)one else one+"s")
+    /** A side after a sentence's first word: "No runs for your side". */
+    private fun within(side:String)=name(side).let {if(it==tx(YOUR_SIDE) || it==tx(OTHER_SIDE))it.replaceFirstChar {c->c.lowercase(tx.locale)} else it}
     private fun cap(t:String)=t.replaceFirstChar {it.uppercase(tx.locale)}
 
     /** The line under the score: the half and who does what. */
@@ -27,7 +29,7 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
             "over" -> return tx("Final")
         }
         val bat=batting(v)
-        val up=name(bat)
+        val up=thrower ?: name(bat)
         if(v.str("phase")=="throwoff")return tx("Throw-off, round {0} · {1}",v.child("throwoff").optInt("round",1),up)
         val half=half(v)
         val side=need?.str("side").orEmpty().ifEmpty {other(bat)}
@@ -109,7 +111,7 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
         val left=if(v.str("phase")=="place")v.child("place").optInt("left") else 0
         val bottom=e.str("side")!=v.str("away")
         val inning=if(bottom && !tied)v.optInt("inning")-1 else v.optInt("inning")
-        val who=name(e.str("side"))
+        val who=within(e.str("side"))
         val next=name(batting(v))
         val setup=need.child("setup")
         val inkast=if(setup.str("kind")=="toss")setup.optInt("of") else 0
@@ -117,9 +119,9 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
         val rows=mutableListOf(Mark("$runs",if(runs>0)"run" else "wood",
             if(runs>0)tx("{0} for {1} this half.",cap(many(runs,"run")),who) else tx("No runs for {0} this half.",who)))
         if(early!=null)rows+=Mark("K","run",tx("The king fell before its time: {0} gets a run and a king, and the pitch stands again.",
-            name(early.str("to").ifEmpty {other(early.str("side"))})))
+            within(early.str("to").ifEmpty {other(early.str("side"))})))
         if(tied) {
-            rows+=Mark("1","next",tx("Runs and kings are level. One baton each at the other baseline, {0} first. A hit beats a miss.",name(v.str("away"))))
+            rows+=Mark("1","next",tx("Runs and kings are level. One baton each at the other baseline, {0} first. A hit beats a miss.",within(v.str("away"))))
             return Card(tx("Tied after {0}",count(n)),tx("Throw-off"),rows,tx("Throw-off"),true)
         }
         rows+=if(left>0)Mark("$left","next",if(left==1)tx("One field kubb was left standing. {0} places it on the baseline, then bats.",next)
@@ -143,7 +145,7 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
         val h=home(v)
         val behind=v.child("line").child(v.str("away")).optInt("R")-v.child("line").child(h).optInt("R")
         return if(behind>0)tx("{0} needs {1} to tie and {2} to win. No limit on batons.",name(h),count(behind),count(behind+1))
-            else tx("Tied. The next run wins it for {0}. No limit on batons.",name(h))
+            else tx("Tied. The next run wins it for {0}. No limit on batons.",within(h))
     }
 
     /** Who won the game and how, for the final's page. */
@@ -158,7 +160,7 @@ class BaseballWords(private val tx:Phrases,private val m:Messages,private val na
         val who=if(won==me)tx("You win") else tx("{0} wins",name(won))
         val title=tx("{0} {1} to {2}",who,r,l)
         return when(v.str("how").ifEmpty {final?.str("how").orEmpty()}) {
-            "resigned" -> Finish(won,who,tx("{0} resigned in the {1}.",if(lost==me)tx("You") else name(lost),tx.place(v.optInt("inning",1))))
+            "resigned" -> Finish(won,who,tx("{0} resigned in the {1}.",if(lost==me && name(lost)!=tx(YOUR_SIDE))tx("You") else name(lost),tx.place(v.optInt("inning",1))))
             "throwoff" -> Finish(won,tx("{0} the throw-off",who),tx("Tied {0} to {1} after {2}, and level on kings. Settled in round {3}.",
                 r,l,count(n),v.child("throwoff").optInt("round",1)))
             "kings" -> Finish(won,tx("{0} on kings",who),tx("Tied {0} to {1} after {2}. {3} to {4} settles it.",

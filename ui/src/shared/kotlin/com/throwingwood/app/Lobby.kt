@@ -48,6 +48,8 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     val race=r.race
     private val people=r.members.objects()
     private val bots=doc.child("computers")
+    /** The bots as the match will name them: two of one level are "Pro Bot" and "Pro Bot 2". */
+    private val seatNames=if(race || bots.length()==0)emptyMap() else r.seatNames()
     val options=if(r.modePitch)JSONObject() else r.call("optionsOf",obj("doc" to doc)) as? JSONObject ?: JSONObject()
     val kid=options.str("computer")=="kid"
     val ids=listOf("A","B").associateWith {side->
@@ -100,7 +102,7 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     fun sitter(id:String,side:String):Sitter {
         if(!bots.has(id))return person(people.first {it.str("id")==id},side)
         val level=bots.child(id).str("level","club")
-        return Sitter(id,side,tx.botName(bots.child(id).str("name"),level),level=if(kid)"kid" else level)
+        return Sitter(id,side,tx.botName(seatNames[id] ?: bots.child(id).str("name"),level),level=if(kid)"kid" else level)
     }
     /** Everyone here with no seat, you first. */
     val watchers=people.filter {m->ids.values.none {m.str("id") in it} && !PitchSocial.isScreen(m) && m.optBoolean("connected",true)}.map {person(it,null)}.sortedBy {!it.you}
@@ -122,7 +124,7 @@ internal class LobbyView(val g:Game,val r:Pitch,val tx:Phrases) {
     val gameLine=if(r.modePitch)listOfNotNull(tx.title(mode,false),
         (if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides)).takeIf {!race},
         tx("{0} innings",innings).takeIf {mode==KubbMode.BASEBALL},
-        tx(botLevel.title()+" bots").takeIf {r.many}).joinToString(" · ")
+        tx(botLevel.title()+" bots").takeIf {race}).joinToString(" · ")
     else listOfNotNull(if(seated.max()>sides)tx("{0} v {1}",maxOf(1,seated[0]),maxOf(1,seated[1])) else versus(sides),
         LobbyWords.VALUES.getValue("opening")[options.str("opening")]?.let {tx(it)},
         tx("raise auto").takeIf {options.str("raising")=="auto"},
@@ -321,8 +323,8 @@ private val connecting=listOf("Connecting…","Reconnecting…")
             Cells(cells,if(wide || low)4 else 2,10.dp,10.dp) {s,cell->
                 when {
                     s==null -> OpenSeat(v,v.nextSide,cell,low) {g.takeSeat(v,v.nextSide,door)}
-                    s.id.startsWith(FILLER) -> TakenSeat(v,s,Purple,cell,low,null)
-                    else -> TakenSeat(v,s,if(s.you)Gold else Purple,cell,low) {g.seatCard(v.r,s.id,door)}
+                    s.id.startsWith(FILLER) -> TakenSeat(v,s,Gold,cell,low,null)
+                    else -> TakenSeat(v,s,Gold,cell,low) {g.seatCard(v.r,s.id,door)}
                 }
             }
         } else Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -490,7 +492,7 @@ private fun Game.fillSeat(r:Pitch,side:String,door:LobbyDoor)=lobbyCard(r,phrase
 }
 @Composable private fun WhoHead(v:LobbyView,s:Sitter,line:String) =
     Row(Modifier.padding(end=24.dp),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
-        Face(s,64.dp,s.side?.let {if(it==(v.mySide ?: "A"))Gold else Purple})
+        Face(s,64.dp,s.side?.let {if(v.race || it==(v.mySide ?: "A"))Gold else Purple})
         Column {
             Heading(s.name,28,Modifier.semantics {heading()})
             if(line.isNotEmpty())Copy(line,color=Muted,size=14)

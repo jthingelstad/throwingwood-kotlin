@@ -537,7 +537,7 @@ class PowerMeter(private val g:Game) {
                     drawCircle(sideColor(k.side),size.width/2+5.dp.toPx())
                 }) {Disc(k.move.str("id"),84.dp,3.5.dp,9.dp)}
                 Column(Modifier.widthIn(max=W-128.dp),Arrangement.spacedBy(3.dp)) {
-                    Said(if(k.own)does(k.move,tx) else tx("{0} spent {1}",g.powerName(k.side,tx),k.cost))
+                    Said(if(k.own)does(k.move,tx) else tx("{0} spent {1}",g.powerSaid(k.side,tx),k.cost))
                     Inked(tx(k.move.str("name","Power")),(W.value*.11f).coerceIn(34f,56f),9f,lines=2)
                 }
             }
@@ -579,6 +579,8 @@ class PowerMeter(private val g:Game) {
         }
     }}
 }
+/** A side in a sentence: "Your side" where several play on it. */
+internal fun Game.powerSaid(side:String,tx:Phrases)=saidSide(side,tx) ?: powerName(side,tx)
 internal fun Game.powerName(side:String,tx:Phrases)=session.need.child("teams").str(side).let {name->
     if(session.mode==Session.Mode.BACKYARD && side=="B")tx.bot(session.computer ?: "beginner") else name.ifBlank {tx("The other side")}
 }

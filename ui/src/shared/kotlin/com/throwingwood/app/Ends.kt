@@ -163,7 +163,7 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
     val room=g.pitch
     val me=g.endSide
     val won=s.winner
-    val title=when(won) {"" -> tx("Game over");me -> tx("You win");else -> tx("{0} wins",g.powerName(won,tx))}
+    val title=when(won) {"" -> tx("Game over");me -> tx("You win");else -> tx("{0} wins",g.powerSaid(won,tx))}
     val totals=s.variant.child("totals")
     val best=totals.child("best").takeIf {it.str("move").isNotEmpty() && it.optInt("felled")>1}
     val most=maxOf(totals.child("A").optInt("earned"),totals.child("B").optInt("earned"),1)
@@ -179,7 +179,7 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
                             val t=totals.child(side)
                             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                                 Line {
-                                    Strong(g.powerName(side,tx),Modifier.weight(1f),16,POWER_INK)
+                                    Strong(g.sideLook(side,s.computer,tx).first,Modifier.weight(1f),16,POWER_INK)
                                     Copy(tx("earned {0}, spent {1}",t.optInt("earned"),t.optInt("spent")),color=POWER_INK,size=16)
                                 }
                                 Earned(powerColor(side),t.optInt("earned").toFloat()/most,t.optInt("spent").toFloat()/maxOf(1,t.optInt("earned")))
@@ -192,7 +192,7 @@ internal class EarnedBadge(val name:String,val level:String,val coin:@Composable
                             Text(tx(s.variant.items("moves").find {it.str("id")==best.str("move")}?.str("name") ?: best.str("move")),
                                 fontFamily=Head,fontWeight=FontWeight.Black,fontSize=26.sp,lineHeight=27.sp,color=POWER_INK)
                             Copy(if(best.str("side")==me)tx("Your best move took {0} kubbs",best.optInt("felled"))
-                                else tx("{0}'s best move took {1} kubbs",g.powerName(best.str("side"),tx),best.optInt("felled")),color=POWER_INK,size=16)
+                                else tx("{0}'s best move took {1} kubbs",g.powerSaid(best.str("side"),tx),best.optInt("felled")),color=POWER_INK,size=16)
                         }
                     }
                     ModePayment(g)
@@ -236,10 +236,10 @@ private fun Game.powerHow(tx:Phrases,me:String?):String? {
     val lines=need.optJSONArray("lines")?.let {a->(0 until a.length()).map {a.optString(it)}}.orEmpty()
     for(side in listOf("A","B")) {
         val said=need.child("teams").str(side).ifEmpty {continue}
-        val shown=powerName(side,tx)
+        val shown=powerSaid(side,tx)
         if("$said resigned" in lines)return tx("{0} resigned",shown)
         if("$said's bomb took the king" in lines)return tx("{0}'s bomb took the king",shown)
         if("$said's bomb took the king too soon" in lines)return tx("{0}'s bomb took the king too soon",shown)
     }
-    return if(need.str("how").endsWith(" hit the king too soon"))endSentence(need,tx,me) {powerName(it,tx)} else null
+    return if(need.str("how").endsWith(" hit the king too soon"))endSentence(need,tx,me) {powerSaid(it,tx)} else null
 }

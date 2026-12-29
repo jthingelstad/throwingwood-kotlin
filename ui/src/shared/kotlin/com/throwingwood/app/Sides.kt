@@ -67,6 +67,16 @@ internal fun Game.sideLook(k:String,level:String?,tx:Phrases):Pair<String,Who> {
     return name to who
 }
 
+/** More than one player on this side of the pitch's match. */
+internal fun Game.several(side:String)=(pitch?.match?.child("players")?.items(side)?.size ?: 0)>1
+/** A side of several in a sentence: "Your side wins", never "Us wins". Null for a side of one, and for whoever watches. */
+internal fun Game.saidSide(side:String,tx:Phrases):String? {
+    val mine=pitch?.playingSide ?: return null
+    return if(several(side))tx(if(side==mine)YOUR_SIDE else OTHER_SIDE) else null
+}
+internal const val YOUR_SIDE="Your side"
+internal const val OTHER_SIDE="The other side"
+
 /** Whose turn it is as the header's two lines picture it: who acts, and whose throw it is (the web's actorFace). */
 internal fun Game.turnWho(room:Pitch,owner:Boolean):Who? {
     val t=room.turn ?: return null
