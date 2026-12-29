@@ -187,8 +187,23 @@ private val Purple=Color(0xff8e44ad)
     Box(Modifier.fillMaxSize()) {
         if(hello==null)Covered(gate) {BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             val wide=wideWindow(DpSize(maxWidth,maxHeight))
-            val low=maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=low).padding(12.dp,14.dp,17.dp,if(wide)32.dp else 20.dp),
+            val least=maxHeight
+            // a phone on its side (the web's max-height: 460px): the name between BACK and the menu, the note beside
+            // PLAY and a face beside its words, so all of it fits; with more seats than fit, PLAY stays where it is
+            val low=maxWidth>maxHeight && maxHeight<=460.dp
+            if(low)Column(Modifier.fillMaxSize().padding(12.dp,8.dp,17.dp,12.dp),Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(end=5.dp,bottom=5.dp),Arrangement.spacedBy(8.dp),Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterVertically) {
+                        RoundButton(BACK,tx(LobbyWords.BACK),"lobby-home",size=48.dp) {g.home()}
+                        FlowRow(Modifier.weight(1f),Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally),Arrangement.spacedBy(6.dp),itemVerticalAlignment=Alignment.CenterVertically) {
+                            Head(v,wide,door,true)
+                        }
+                        RoundButton(MENU,tx(LobbyWords.MENU),"lobby-menu",size=48.dp) {g.pitchMenu(r,door)}
+                    }
+                    if(r.elsewhere)Elsewhere(g,r) else SeatBox(v,wide,door,true)
+                }
+                if(!r.elsewhere)Foot(v,wide,true)
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min=least).padding(12.dp,14.dp,17.dp,if(wide)32.dp else 20.dp),
                 Arrangement.SpaceBetween,Alignment.CenterHorizontally) {
                 Column(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(),Arrangement.SpaceBetween) {
@@ -266,17 +281,18 @@ private val Purple=Color(0xff8e44ad)
     }
 }
 private val connecting=listOf("Connecting…","Reconnecting…")
-@Composable private fun Head(v:LobbyView,wide:Boolean,door:LobbyDoor) {
+@Composable private fun Head(v:LobbyView,wide:Boolean,door:LobbyDoor,low:Boolean=false) {
     val tx=v.tx
     val r=v.r
-    PopTitle(v.title,if(wide)48 else 40,Modifier.fillMaxWidth().offset(y=(-6).dp).semantics {heading()},TextAlign.Center)
+    if(low)PopTitle(v.title,28,Modifier.width(IntrinsicSize.Max).semantics {heading()},TextAlign.Center)
+    else PopTitle(v.title,if(wide)48 else 40,Modifier.fillMaxWidth().offset(y=(-6).dp).semantics {heading()},TextAlign.Center)
     val facts=buildList {
         add(v.g.sceneName(v.scene))
         if(v.quick)add(tx(LobbyWords.QUICK_LINE))
         else if(v.house.isNotEmpty()) {add(tx(LobbyWords.HOUSE));add(tx(v.house.title()))}
         else LobbyWords.MODES[v.record.str("mode")]?.let {add(tx(it))}
     }
-    Row(Modifier.offset(y=(-8).dp).background(Ink,RoundedCornerShape(14.dp)).padding(12.dp,4.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.offset(y=if(low)0.dp else (-8).dp).background(Ink,RoundedCornerShape(14.dp)).padding(12.dp,4.dp),verticalAlignment=Alignment.CenterVertically) {
         val color=Paper
         @Composable fun word(t:String)=Strong(t,size=14,color=color)
         word(facts.joinToString(" · "))
@@ -292,21 +308,21 @@ private val connecting=listOf("Connecting…","Reconnecting…")
     if(v.quick && !v.g.signed)Pill(tx(LobbyWords.QUICK_NOTE),false)
 }
 /** A line in a rounded paper box. */
-@Composable private fun Pill(words:String,strong:Boolean=true)=
-    Text(words,Modifier.outline(Paper,16,2).padding(14.dp,6.dp).semantics {liveRegion=LiveRegionMode.Polite},fontFamily=Body,textAlign=TextAlign.Center,
+@Composable private fun Pill(words:String,strong:Boolean=true,modifier:Modifier=Modifier)=
+    Text(words,modifier.outline(Paper,16,2).padding(14.dp,6.dp).semantics {liveRegion=LiveRegionMode.Polite},fontFamily=Body,textAlign=TextAlign.Center,
         fontWeight=if(strong)FontWeight.Bold else FontWeight.Normal,fontSize=if(strong)15.sp else 14.sp,lineHeight=20.sp,color=Ink)
 
-@Composable private fun SeatBox(v:LobbyView,wide:Boolean,door:LobbyDoor) {
+@Composable private fun SeatBox(v:LobbyView,wide:Boolean,door:LobbyDoor,low:Boolean=false) {
     val tx=v.tx
     val g=v.g
-    Column(Modifier.widthIn(max=if(wide)760.dp else 740.dp).fillMaxWidth().plateShadow(14,5).outline(Paper,14).padding(12.dp),Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.widthIn(max=if(wide)760.dp else if(low)Dp.Unspecified else 740.dp).fillMaxWidth().plateShadow(14,5).outline(Paper,14).padding(12.dp),Arrangement.spacedBy(10.dp)) {
         if(v.race) {
             val cells=v.racers.map {v.sitter(it,if(it in v.ids.getValue("A"))"A" else "B")}+List(if(v.raceRoom)1 else 0) {null}+v.fillers
-            Cells(cells,if(wide)4 else 2,10.dp,10.dp) {s,cell->
+            Cells(cells,if(wide || low)4 else 2,10.dp,10.dp) {s,cell->
                 when {
-                    s==null -> OpenSeat(v,v.nextSide,cell) {g.takeSeat(v,v.nextSide,door)}
-                    s.id.startsWith(FILLER) -> TakenSeat(v,s,Purple,cell,null)
-                    else -> TakenSeat(v,s,if(s.you)Gold else Purple,cell) {g.seatCard(v.r,s.id,door)}
+                    s==null -> OpenSeat(v,v.nextSide,cell,low) {g.takeSeat(v,v.nextSide,door)}
+                    s.id.startsWith(FILLER) -> TakenSeat(v,s,Purple,cell,low,null)
+                    else -> TakenSeat(v,s,if(s.you)Gold else Purple,cell,low) {g.seatCard(v.r,s.id,door)}
                 }
             }
         } else Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -314,9 +330,10 @@ private val connecting=listOf("Connecting…","Reconnecting…")
                 Column(Modifier.weight(1f),Arrangement.spacedBy(10.dp)) {
                     Text(v.word(side),Modifier.fillMaxWidth().outline(if(i==0)Gold else Purple,8,2).padding(10.dp,4.dp).semantics {heading()},
                         fontFamily=Head,fontSize=19.sp,lineHeight=23.sp,maxLines=1,overflow=TextOverflow.Ellipsis,color=if(i==0)LocalSkin.current.onGold else Color.White)
-                    Cells(v.plan.seats.getValue(side),if(wide)2 else 1,10.dp,10.dp) {id,cell->
-                        if(id==null)OpenSeat(v,side,cell) {g.takeSeat(v,side,door)}
-                        else TakenSeat(v,v.sitter(id,side),if(i==0)Gold else Purple,cell) {g.seatCard(v.r,id,door)}
+                    val seats=v.plan.seats.getValue(side)
+                    Cells(seats,if(wide || low && seats.size>1)2 else 1,10.dp,10.dp) {id,cell->
+                        if(id==null)OpenSeat(v,side,cell,low) {g.takeSeat(v,side,door)}
+                        else TakenSeat(v,v.sitter(id,side),if(i==0)Gold else Purple,cell,low) {g.seatCard(v.r,id,door)}
                     }
                 }
             }
@@ -337,18 +354,26 @@ private fun watching(v:LobbyView):String {
     Box(Modifier.heightIn(min=36.dp).press(id=id,onClick=onTap),Alignment.CenterStart) {
         Text(words,fontFamily=Body,fontSize=14.sp,lineHeight=19.sp,color=Muted)
     }
-@Composable private fun OpenSeat(v:LobbyView,side:String,modifier:Modifier,onTap:()->Unit) {
+@Composable private fun OpenSeat(v:LobbyView,side:String,modifier:Modifier,low:Boolean,onTap:()->Unit) {
     val ink=Ink
     val words=v.tx(if(v.mySide==null)LobbyWords.SIT else LobbyWords.FILL)
     val whose=if(v.race)v.tx.title(v.mode,false) else v.word(side)
-    Column(modifier.heightIn(min=116.dp).then(if(v.r.observer)Modifier else Modifier.press(id="seat-open",onClick=onTap)).clip(RoundedCornerShape(10.dp)).background(LocalSkin.current.field.copy(.55f)).drawBehind {
+    Seat(low,modifier.heightIn(min=if(low)76.dp else 116.dp).then(if(v.r.observer)Modifier else Modifier.press(id="seat-open",onClick=onTap)).clip(RoundedCornerShape(10.dp)).background(LocalSkin.current.field.copy(.55f)).drawBehind {
         val w=3.dp.toPx()
         drawRoundRect(ink,Offset(w/2,w/2),Size(size.width-w,size.height-w),CornerRadius(9.dp.toPx()),
             Stroke(w,pathEffect=PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(),4.dp.toPx()))))
-    }.padding(6.dp,8.dp).semantics(true) {contentDescription="$whose: $words"},Arrangement.spacedBy(4.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
+    }.padding(6.dp,8.dp).semantics(true) {contentDescription="$whose: $words"},{
         Box(Modifier.size(44.dp).outline(LocalSkin.current.field,22),Alignment.Center) {Drawing(listOf("M12 5v14M5 12h14"),22.dp,weight=5f)}
+    }) {
         Text(words,Modifier.clearAndSetSemantics {},fontFamily=Head,fontSize=17.sp,lineHeight=20.sp,color=ink,textAlign=TextAlign.Center)
     }
+}
+/** A seat's face over its words, or beside them where there is little height. */
+@Composable private fun Seat(low:Boolean,modifier:Modifier,face:@Composable ()->Unit,words:@Composable ()->Unit) {
+    if(low)Row(modifier,Arrangement.spacedBy(10.dp,Alignment.CenterHorizontally),Alignment.CenterVertically) {
+        face()
+        Column(Modifier.weight(1f,false),Arrangement.spacedBy(2.dp)) {words()}
+    } else Column(modifier,Arrangement.spacedBy(4.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {face();words()}
 }
 @Composable private fun Face(s:Sitter,size:Dp,ring:Color?) {
     val shape=if(s.level!=null)RoundedCornerShape(8.dp) else CircleShape
@@ -366,16 +391,15 @@ internal fun Modifier.greyed()=drawWithCache {
         drawContext.canvas.restore()
     }
 }
-@Composable private fun TakenSeat(v:LobbyView,s:Sitter,ring:Color,modifier:Modifier,onTap:(()->Unit)?) {
+@Composable private fun TakenSeat(v:LobbyView,s:Sitter,ring:Color,modifier:Modifier,low:Boolean,onTap:(()->Unit)?) {
     val tx=v.tx
     val words=if(s.level!=null)tx(if(s.level=="kid")"Kid" else LobbyWords.BOT) else listOfNotNull(LobbyWords.YOU.takeIf {s.you},LobbyWords.HOST.takeIf {s.host},
         LobbyWords.IS_READY.takeIf {s.ready},LobbyWords.AWAY.takeIf {s.away}).let {
             if(s.guest && it.size<=(if(s.you)1 else 0))it+LobbyWords.GUEST else it
         }.joinToString(" · ") {tx(it)}
-    Column(modifier.heightIn(min=116.dp).graphicsLayer {alpha=if(s.away).55f else 1f}
+    Seat(low,modifier.heightIn(min=if(low)76.dp else 116.dp).graphicsLayer {alpha=if(s.away).55f else 1f}
         .then(if(onTap!=null)Modifier.press(id=if(s.level!=null)"seat-bot" else "seat-person",onClick=onTap) else Modifier.semantics(true) {})
-        .outline(LocalSkin.current.field,10).padding(6.dp,8.dp),Arrangement.spacedBy(4.dp,Alignment.CenterVertically),Alignment.CenterHorizontally) {
-        Face(s,56.dp,ring)
+        .outline(LocalSkin.current.field,10).padding(6.dp,8.dp),{Face(s,56.dp,ring)}) {
         Text(s.name,fontFamily=Head,fontSize=18.sp,lineHeight=20.sp,color=Ink,maxLines=1,overflow=TextOverflow.Ellipsis)
         if(words.isNotEmpty())Text(words,fontFamily=Body,fontSize=13.sp,lineHeight=16.sp,color=Muted,maxLines=1,overflow=TextOverflow.Ellipsis)
         if(s.level==null) {
@@ -388,24 +412,33 @@ internal fun Modifier.greyed()=drawWithCache {
 }
 
 /** What the lobby has to say, and PLAY (the host's) or READY (everyone else's). */
-@Composable private fun Foot(v:LobbyView,wide:Boolean) {
+@Composable private fun Foot(v:LobbyView,wide:Boolean,low:Boolean=false) {
     val tx=v.tx
     val r=v.r
-    Column(Modifier.padding(top=12.dp).widthIn(max=if(wide)420.dp else 740.dp).fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterHorizontally) {
-        if(r.status.isNotBlank() && r.status !in connecting && r.status!=ModePitch.PIN)Pill(tx(r.status))
-        else if(v.paused && r.connected && r.n==0)Pill(tx(ModePitch.PAUSED))
-        r.waitingFor?.let {Pill(tx("Waiting for {0}. The next match starts when they are back.",it))}
-        if(r.connected)v.hint()?.let {Pill(it)}
-        when {
-            r.stopped && r.asksPin==null -> BigAct(tx("Reconnect"),"reconnect",Big.XL) {r.connect()}
-            v.host -> BigAct(tx(LobbyWords.PLAY),"play",Big.XL,enabled=v.canPlay) {
-                v.g.runTask(false) {if(v.race)r.startRace {stamp()} else r.start(stamp())}
-            }
-            else -> BigAct(tx(LobbyWords.READY)+if(r.ready)" ✓" else "","ready",Big.XL,!r.ready,v.mySide!=null && r.connected && r.n==0) {r.setReady(!r.ready)}
-        }
+    @Composable fun note(words:String)=Pill(words,modifier=if(low)Modifier.padding(end=10.dp) else Modifier)
+    @Composable fun notes() {
+        if(r.status.isNotBlank() && r.status !in connecting && r.status!=ModePitch.PIN)note(tx(r.status))
+        else if(v.paused && r.connected && r.n==0)note(tx(ModePitch.PAUSED))
+        r.waitingFor?.let {note(tx("Waiting for {0}. The next match starts when they are back.",it))}
+        if(r.connected)v.hint()?.let {note(it)}
     }
+    val size=if(low)Big.LOW else Big.XL
+    @Composable fun act()=when {
+        r.stopped && r.asksPin==null -> BigAct(tx("Reconnect"),"reconnect",size) {r.connect()}
+        v.host -> BigAct(tx(LobbyWords.PLAY),"play",size,enabled=v.canPlay) {
+            v.g.runTask(false) {if(v.race)r.startRace {stamp()} else r.start(stamp())}
+        }
+        else -> BigAct(tx(LobbyWords.READY)+if(r.ready)" ✓" else "","ready",size,!r.ready,v.mySide!=null && r.connected && r.n==0) {r.setReady(!r.ready)}
+    }
+    if(low)BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val most=maxWidth*.6f
+        Row(Modifier.padding(end=5.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.widthIn(max=most),Arrangement.spacedBy(4.dp)) {notes()}
+            Box(Modifier.weight(1f)) {act()}
+        }
+    } else Column(Modifier.padding(top=12.dp).widthIn(max=if(wide)420.dp else 740.dp).fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterHorizontally) {notes();act()}
 }
-internal enum class Big(val height:Dp,val text:Int,val drop:Int) {LG(56.dp,22,3),XL(68.dp,32,5)}
+internal enum class Big(val height:Dp,val text:Int,val drop:Int) {LG(56.dp,22,3),XL(68.dp,32,5),LOW(56.dp,28,5)}
 /** The web's big button: marigold ([go]) or plain. */
 @Composable internal fun BigAct(words:String,id:String,size:Big=Big.LG,go:Boolean=true,enabled:Boolean=true,onTap:()->Unit) {
     val skin=LocalSkin.current
