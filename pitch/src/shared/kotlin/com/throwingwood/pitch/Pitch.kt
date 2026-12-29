@@ -617,6 +617,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val players=(runCatching {call("lineup",obj("doc" to doc,"members" to members))}.getOrNull() as? JSONObject)?.child("players") ?: return emptyList()
         return ModePitch.sidesIn(players).flatMap(players::items).filter {it.optBoolean("cpu")}
     }
+    /** Each bot's name by its seat, as START would name it now (the web's `seatName`). */
+    fun seatNames():Map<String,String> {
+        val players=(runCatching {call("lineup",obj("doc" to doc,"members" to members))}.getOrNull() as? JSONObject)?.child("players") ?: return emptyMap()
+        return listOf("A","B").flatMap(players::items).filter {it.optBoolean("cpu")}.associate {it.str("id") to it.str("name")}
+    }
     /** PLAY in a race: whoever has a place and is not here gives it up (the pitch starts a race only with every
      *  racer connected), and may be back for the next (the web's startHall). */
     suspend fun startRace(clock:()->JSONObject) {

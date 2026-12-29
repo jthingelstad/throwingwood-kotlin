@@ -40,6 +40,7 @@ internal fun Game.baseballName(side:String,tx:Phrases):String {
 
 /** The side that puts a kubb down, by its own name: "You" takes another verb. */
 internal fun Game.placerName(side:String,tx:Phrases):String {
+    if(several(side))return batter(side,tx)
     val shown=baseballName(side,tx)
     return if(shown!=tx("You"))shown else session.need.child("teams").str(side).ifBlank {shown}
 }

@@ -61,6 +61,18 @@ class BaseballHandTest {
         assertEquals(emptyList(),call("en",event("field","count" to 2)))
         assertEquals(emptyList(),call("en"))
     }
+    /** Several on a side: the line says whose throw it is, and the sentences "Your side". */
+    @Test fun aSideOfSeveralIsYourSide() {
+        val tx=Phrases("en")
+        val w=BaseballWords(tx,Messages("en"),"Birk") {if(it=="A")"Your side" else "The other side"}
+        val play=obj("phase" to "play","away" to "A","half" to "top","inning" to 4,"innings" to 6,"strikes" to 0)
+        val need=obj("kind" to "throw","setup" to obj("projectile" to "baton"))
+        assertEquals("Top 4th · Birk at bat",w.status(play,need))
+        assertEquals("Top 4th · The other side raises",w.status(play,obj("kind" to "raise","side" to "B")))
+        val half=obj("kind" to "half","side" to "A","runs" to 0,"why" to "strikes")
+        val between=w.between(half,JSONObject(play.toString()).put("half","bottom").put("events",JSONArray(listOf(half))),obj())
+        assertEquals("No runs for your side this half.",between?.rows?.first()?.text)
+    }
     @Test fun theLineTheCardAndTheFinalSayWhatTheWebSays() {
         val w=BaseballWords(Phrases("en"),Messages("en")) {if(it=="A")"Ada" else "Bo"}
         fun line(a:Int,b:Int,ka:Int=0,kb:Int=0)=obj("A" to obj("R" to a,"K" to ka),"B" to obj("R" to b,"K" to kb))

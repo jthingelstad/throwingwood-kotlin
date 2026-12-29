@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import com.throwingwood.engine.*
+import com.throwingwood.pitch.LobbyWords
 import com.throwingwood.renderer.*
 import kotlinx.coroutines.*
 import org.json.JSONObject
@@ -38,15 +39,18 @@ private val BB_WOOD=Color(0xffecd09a)
 private val BB_SOFT=Color(0xff5b4a2c)
 private val plateShape=RoundedCornerShape(8.dp)
 
-/** A side by its own name, the player's too. */
+/** A side by its own name, the player's too; "Us" or "Them" where several play on it. */
 internal fun Game.batter(side:String,tx:Phrases):String {
     val room=pitch ?: return if(side=="A")name.ifBlank {tx("You")} else tx.bot(localGames?.bot ?: session.computer ?: "beginner")
+    if(several(side) && room.playingSide!=null)return tx(if(side==room.playingSide)LobbyWords.US else LobbyWords.THEM)
     return room.match.child("players").items(side).singleOrNull()?.str("name")?.takeIf {it.isNotBlank()}
         ?: session.need.child("teams").str(side,tx("Team {0}",side))
 }
 @Composable internal fun Game.baseballWords():BaseballWords {
     val tx=LocalPhrases.current
-    return BaseballWords(tx,messages()) {batter(it,tx)}
+    return BaseballWords(tx,messages(),session.need.child("setup").child("thrower").takeIf {several(BaseballWords.batting(session.variant)) && it.has("name")}?.let {
+        if(it.optBoolean("cpu"))tx.botName(it.str("name"),it.str("level","club")) else it.str("name")
+    }) {saidSide(it,tx) ?: batter(it,tx)}
 }
 
 private class Cell(val text:String,val now:Boolean=false)
@@ -346,7 +350,7 @@ private class Half(val card:BaseballWords.Card,val view:JSONObject):Shown
     if(!s.local) {
         ParkCard(low,340.dp,Alignment.CenterHorizontally) {
             Eyebrow(tx("The lag"))
-            Text(tx("{0} is choosing to bat first or last.",g.batter(v.str("chooser","A"),tx)),fontFamily=Body,fontSize=16.sp,lineHeight=21.sp,textAlign=TextAlign.Center,color=BB_INK)
+            Text(tx("{0} is choosing to bat first or last.",g.saidSide(v.str("chooser","A"),tx) ?: g.batter(v.str("chooser","A"),tx)),fontFamily=Body,fontSize=16.sp,lineHeight=21.sp,textAlign=TextAlign.Center,color=BB_INK)
         }
         return
     }

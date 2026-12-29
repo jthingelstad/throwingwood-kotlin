@@ -61,6 +61,12 @@ class LobbySeatsPitchTest {
         assertEquals(emptyList(),next.side("A"))
         assertEquals(listOf("bob"),next.side("B"))
     }
+    @Test fun twoBotsOfOneLevelAreToldApart() {
+        val doc=doc(listOf("ME","cpu:1","cpu:2"),listOf("bob")).put("computers",obj("cpu:1" to obj("level" to "pro"),"cpu:2" to obj("level" to "pro")))
+        var names=emptyMap<String,String>()
+        hosting(doc) {names=seatNames();edit("joinTeam",obj("id" to you,"side" to JSONObject.NULL))}
+        assertEquals(mapOf("cpu:1" to "Pro Bot","cpu:2" to "Pro Bot 2"),names)
+    }
     @Test fun shufflingDealsPeopleToOtherSides() {
         val next=hosting(doc(listOf("ME","bob"),listOf("cat","dan"))) {assertTrue(shuffleTeams(Random(4)))}
         assertEquals(4,(next.side("A")+next.side("B")).toSet().size)

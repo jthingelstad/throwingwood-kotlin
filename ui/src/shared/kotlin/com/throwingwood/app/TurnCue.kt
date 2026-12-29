@@ -82,7 +82,8 @@ fun turnCue(need:JSONObject,mine:Boolean,tx:Phrases,name:(String)->String={it}):
 @Composable internal fun TurnCard(g:Game,mod:Modifier=Modifier) {
     val s=g.session;g.revision
     val need=s.cue ?: return
-    if(s.verdict!=null)return
+    // nor over what a mode says of the throw: Baseball's card between halves
+    if(s.verdict!=null || s.telling)return
     val tx=LocalPhrases.current
     LaunchedEffect(need) {kotlinx.coroutines.delay(CUE_MS);if(s.cue===need)s.dropCue()}
     // against the computer the only turns with a card are the player's own; a watcher is never told it is theirs
