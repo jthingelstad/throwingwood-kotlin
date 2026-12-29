@@ -50,8 +50,8 @@ import kotlin.math.*
     var active by remember {mutableStateOf(true)}
     // (turning the phone is not leaving the app)
     val activity=androidx.activity.compose.LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;s.stroke.cancel();if(activity?.isChangingConfigurations!=true)s.holdRace();g.revision++}
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;g.asleep=true;s.stroke.cancel();if(activity?.isChangingConfigurations!=true)s.holdRace();g.revision++}
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true;g.asleep=false}
     var kingTime by remember {mutableFloatStateOf(1f)}
     var seen by remember {mutableIntStateOf(s.kingMoment)}
     val still=LocalStill.current
@@ -118,7 +118,8 @@ import kotlin.math.*
         if(s.mode==Session.Mode.REPLAY)ReplayView(g,Modifier)
         // practice held upright has its buttons where the cue goes: before the swing it is said just over THROW, as on the web
         val lowCue=!wide && s.mode==Session.Mode.PRACTICE && !s.lesson && phase==TimedThrow.Phase.THROW
-        Score(g,header.onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty() && !lowCue)HandCue(s) {arm}}
+        // over the swing's own surface: the menu opens in a swing, as on the web
+        Score(g,header.zIndex(1f).onSizeChanged { headerHeight=it.height },wide,throwNow && opened.isEmpty()) {if(opened.isEmpty() && !lowCue)HandCue(s) {arm}}
         if(lowCue && throwNow && opened.isEmpty())HandCue(s,Modifier.align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(start=16.dp,end=16.dp,bottom=92.dp)) {arm}
         if(throwNow && opened.isEmpty())KingCue(s,Modifier.align(if(wide)side else Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))

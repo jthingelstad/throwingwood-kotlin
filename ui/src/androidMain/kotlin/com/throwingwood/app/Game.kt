@@ -91,6 +91,7 @@ class Game(val context: Application,scope:CoroutineScope):
     var reduced by mutableStateOf(false)
     var left by mutableStateOf(false)
     override val leftHanded get()=left
+    override var asleep=false
     var account by mutableStateOf(obj())
     // A group transfer can enter another lobby before its pitch record arrives.
     override val store=CatalogStore(api,art)
