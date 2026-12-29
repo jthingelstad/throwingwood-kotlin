@@ -315,11 +315,11 @@
     "pitch/src/androidUnitTest/resources/conformance/resync-on-gap.json": "24146743edc7e975edd1bc906a26ad8949cd6fc36fbf246838d2a539e0e7a2df",
     "pitch/src/androidUnitTest/resources/conformance/start-and-act.json": "29cb4004c4b0d8c060a84b401ebc87d636b3b73f82bac12dc6a28434e6577213",
     "pitch/src/androidUnitTest/resources/conformance/throw-locked.json": "b9474aafb25432a462d84573bc083671e434bbe950d1a38ce5e74d47e4bce9dc",
-    "pitch/src/androidUnitTest/resources/platforms.json": "67beb2d32059fc8e7aae0e91c4f10ee9a3893b243b0ea24ffb1a6e038a3963a5",
-    "pitch/src/androidUnitTest/resources/references/API.md": "02821fd32ddb013b543110a5d94fe04ea7038d526fedbf363eae8c2bd32b1ee4",
+    "pitch/src/androidUnitTest/resources/platforms.json": "29f1e72c03e3902d099009dcd526c31f42d6442909447552e06d6b3b7ed2b52b",
+    "pitch/src/androidUnitTest/resources/references/API.md": "a3b8de1adcd77ac853e0dd6b750faf2746a6d9ce17f97db4a77a0dd4d893035b",
     "pitch/src/androidUnitTest/resources/references/PROTOCOL.md": "ae81ac01c8658ad121c912a3a20b1e49ba85cdd104f9a1092396dfa17d23df7d",
     "pitch/src/androidUnitTest/resources/references/about.json": "db243f3ef80c971ef80401d807e4208dadf0365947e52fbb608ab8ab5cbf232a",
-    "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "fb9bc4ad82fafaf47d2718625ba14dc59feb706290cb69df53dbf770a44b382f",
+    "pitch/src/androidUnitTest/resources/references/api-exchanges.json": "3822ff3a080b670004a683aad4a4be741fc2fa902fc4bf00c10279d96ac0060c",
     "pitch/src/androidUnitTest/resources/references/baseball-hand.json": "87cca0d7d664d7526ce6516d9e42b3a2632582dda8627a658a0d2c1fe13198d7",
     "pitch/src/androidUnitTest/resources/references/pitch-transition.json": "871090bc8d116c7fe51a79daa76eb3fecf4941023781d2a2c9bb5fe6005f830c",
     "pitch/src/androidUnitTest/resources/references/replay-north-south.json": "067288505ea7375b888c7f1ba54e658fa30fbe8438ccd3a6218fd10fb183ef0f",
@@ -449,5 +449,5 @@
   "fixture_web": "a27fa448612534da99eb78273bd200f8d82e7684",
   "older": [],
   "reference": "v4.0.18",
-  "web": "b3df3fe110be05d3412ca44ab74f0fa2a013c8b1"
+  "web": "8e17aa5856c3c7dadeb8b429191892a4512640da"
 }
