@@ -397,6 +397,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
             else -> null
         }
         refuseNext=null
+        if(why=="rate-unsaid")return ws.say(obj("t" to "error","code" to "rate")).let {}
         if(why=="rate")return ws.say(obj("t" to "error","code" to "rate","re" to "act","id" to id)).let {}
         if(why!=null)return refuse(why)
         val from=if(f.optBoolean("claim"))M.seats.values.first {me.id !in it}.first() else me.id
