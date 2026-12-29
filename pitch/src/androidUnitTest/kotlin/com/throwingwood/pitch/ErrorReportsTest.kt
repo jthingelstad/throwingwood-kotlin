@@ -257,6 +257,9 @@ class ErrorReportsTest {
         assertFalse(settings.has("typed"))
         assertNull(ErrorDetail.contextProblem(c))
         assertEquals("match", d.getJSONObject("game").getString("kind"))
+        // the last of a race's twelve lanes
+        assertEquals("L", ErrorDetail.gameDetail(matchTrail(), "4.3.4", "aim", JSONObject("""{"kind":"throw","side":"L"}"""), emptyMap())
+            .getJSONObject("context").getString("side"))
         // practice: its options and steps
         val practice = ErrorDetail.gameDetail(JSONObject("""{"kind":"practice","opts":{"scene":"snow","mode":"practice"},"ops":[{"type":"throw"}]}"""),
             "3.2.0", "aim", null)
