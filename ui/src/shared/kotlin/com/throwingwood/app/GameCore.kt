@@ -204,6 +204,8 @@ abstract class GameCore(
 
     /** The throw's controls stand at the left. */
     open val leftHanded get()=false
+    /** The app is behind another, or a question is over it. */
+    open val asleep get()=false
     /** The page under this one, or under the account card on it; null at the bottom. */
     open val under:Page? get()=null
     /** What is on the screen: the emote tray lies over the pitch or the end card, which goes on under it, and an account card over any page. */
@@ -501,6 +503,7 @@ abstract class GameCore(
         if(engines.newest==Supported.NEWEST) {
             localGames=LocalGames(root,counts::add,::canTrackHand){gameOwner}
             session.releasedBaton={hit-> localGames?.progress?.released(hit)}
+            session.held={onScreen!=Page.BOARD || asleep}
             session.letDown={if(canTrackHand())counts.add(Counts.Event.LET_DOWN)}
         }
         claimGames()

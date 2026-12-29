@@ -303,6 +303,8 @@ class Session(engine: Engine) {
         dressed=v
     }
     var gate: () -> Boolean = { true }
+    /** A page is over the pitch, or the app is away: the throw to go waits. */
+    var held: () -> Boolean = { false }
     /** Online: may this device act on the current need, as last decided (cheap, read each frame). */
     var allowed: () -> Boolean = { true }
     /** Nobody of this device plays in the shared match that is on. */
@@ -606,7 +608,7 @@ class Session(engine: Engine) {
         val clock=if(mode==Mode.ONLINE)togoClock() ?: TogoCount.Clock(null,emptyList()) else null
         val before=count.shown
         val step=count.step("${need.optInt("round",1)}:${need.str("side")}",with.optInt("count",3000),clock,
-            ready && !telling && need.str("side").isNotEmpty() && !togoIn(clock) && gate(),stroke.phase!=TimedThrow.Phase.THROW,let,now)
+            ready && !telling && need.str("side").isNotEmpty() && !togoIn(clock) && gate(),stroke.phase!=TimedThrow.Phase.THROW,let,now,held())
         if(count.shown!=before) {
             count.shown?.let {if(it>0)feedback("count",.5) else feedback("go",1.0)}
             changed()

@@ -113,6 +113,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     var active by mutableStateOf(true)
     /** The window is minimized: nothing is drawn, and a race against the computer waits. */
     var hidden by mutableStateOf(false)
+    override val asleep get()=hidden || confirmed!=null
     /** A match this player is in is not over, whatever page is open over it (the web's leave-guard). */
     val inPlay get()=(page==Page.BOARD || overBoard) && session.kind!="over" && when(session.mode) {
         Session.Mode.BACKYARD -> true
