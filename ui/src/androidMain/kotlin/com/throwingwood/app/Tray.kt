@@ -51,7 +51,7 @@ import androidx.compose.foundation.shape.CircleShape
     }
     val hint:@Composable (Modifier)->Unit={m->
         val words=if(g.page==Page.PICK)tx("SEND ONE") else s.stepLabel(phase)
-        Box(m.heightIn(min=44.dp).background(if(running && phase!=TimedThrow.Phase.POWER)Gold else Paper,Round).clip(Round)
+        Box(m.heightIn(min=44.dp).alpha(s.throwAlpha).background(if(running && phase!=TimedThrow.Phase.POWER)Gold else Paper,Round).clip(Round)
             .handFace(phase)
             .then(if(skin.dark || skin.mono)Modifier.border(2.dp,Ink,Round) else Modifier)
             .semantics{role=Role.Button;onClick {press(SystemClock.uptimeMillis()/1000.0);true}}

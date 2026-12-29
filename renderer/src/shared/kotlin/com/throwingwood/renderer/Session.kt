@@ -167,7 +167,7 @@ class Session(engine: Engine) {
     /** A racer's own baton is down the lane and the next throw is a moment off: the hand is theirs still, no menu's. */
     val between get()=racing && local && kind=="throw" && !ready && !raceHeld
     /** The count to a race's GO: the aim may be set, and nothing is thrown yet. */
-    private val counting get()=racing && variant.str("phase")=="countdown"
+    val counting get()=racing && variant.str("phase")=="countdown"
     /** A mode's kubb this player puts down by hand now (see [Placement]), or null. */
     val hand get() = if(local && !busy)Placement.of(need) else null
     /** A kubb waits for this player to place it: Kubb's punishment kubb, or a mode's. */

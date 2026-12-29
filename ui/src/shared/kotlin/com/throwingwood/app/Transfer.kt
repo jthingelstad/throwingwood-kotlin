@@ -23,7 +23,7 @@ fun GameCore.transferChoices(room:Pitch):List<KubbMode> {
     return KubbMode.entries.filter {it!=room.mode && modeAccess(it)}
 }
 /** The scene this player's Kubb is played in: a mode has its own, and Kubb gets theirs back. */
-internal fun GameCore.sceneFor(target:KubbMode)=if(target==KubbMode.KUBB)pitchOptions["scene"] ?: backyard.scene else null
+fun GameCore.sceneFor(target:KubbMode)=if(target==KubbMode.KUBB)pitchOptions["scene"] ?: backyard.scene else null
 /** The game [target] in this pitch's lobby, with everybody who can play it. */
 internal fun GameCore.playNext(room:Pitch,target:KubbMode) {
     val win=session.winner.takeIf {room.n>0 && session.mode==Session.Mode.ONLINE}

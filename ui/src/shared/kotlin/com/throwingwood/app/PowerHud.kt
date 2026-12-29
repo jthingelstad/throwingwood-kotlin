@@ -35,6 +35,8 @@ private const val FLY=.42
 private const val EASE=13.0
 private const val GOT=1.7
 private const val CALL=2.1
+/** The seconds SPEND takes to pop out. */
+private const val POP=.5
 private const val LOOK=1.7
 private const val PICK=46f
 private val ME=Color(0xfff2b705)
@@ -279,8 +281,19 @@ class PowerMeter(private val g:Game) {
         }
     }
 
-    /** A frame. */
-    fun step(still:Boolean) {
+    /** Whether the last frame had something moving in it (see [step]). */
+    private var moving=true
+    private fun anyMotion(now:Double)=flights.isNotEmpty() || names.isNotEmpty() || call!=null || armed!=null || now-popped<POP ||
+        listOf("A","B").any {heat.getValue(it)>0 || shown.getValue(it)!=max(0.0,has(it)-pend.getValue(it))}
+
+    /** A frame. True when it has to be drawn: something moves, or has just come to rest. */
+    fun step(still:Boolean):Boolean {
+        val was=moving
+        advance(still)
+        moving=anyMotion(last)
+        return was || moving
+    }
+    private fun advance(still:Boolean) {
         val now=clock()
         val dt=(now-last).coerceIn(0.0,.1)
         last=now
@@ -373,7 +386,7 @@ class PowerMeter(private val g:Game) {
         g.meter=meter
         onDispose {meter.close();if(g.meter===meter)g.meter=null}
     }
-    LaunchedEffect(meter,still) {while(true) {val t=withFrameNanos {it};meter.step(still);tick=t}}
+    LaunchedEffect(meter,still) {while(true) {val t=withFrameNanos {it};if(meter.step(still))tick=t}}
     val tx=LocalPhrases.current
     val density=LocalDensity.current
     FixedType {BoxWithConstraints(mod.fillMaxSize()) {
@@ -455,7 +468,7 @@ class PowerMeter(private val g:Game) {
             }
             val word=tx(if(meter.open)"Close" else "Spend").uppercase()
             Box(Modifier.alpha(if(meter.ready || meter.open)1f else 0f).graphicsLayer {
-                    val u=((now()-meter.popped)/.5).coerceIn(0.0,1.0)
+                    val u=((now()-meter.popped)/POP).coerceIn(0.0,1.0)
                     val k=if(still)1f else if(u<.6)(.7+.43*smooth(u/.6)).toFloat() else (1.13-.13*smooth((u-.6)/.4)).toFloat()
                     scaleX=k;scaleY=k
                 }.drawBehind {drawRoundRect(POWER_INK,Offset(3.dp.toPx(),3.dp.toPx()),size,CornerRadius(20.dp.toPx()))}

@@ -73,9 +73,10 @@ platforms.json gives it), keep this app in step with it:
   it does on the web; Enter sends the Email and Code fields as the web's `submit` sends its
   forms; each action the desktop lacks must be `only` ["web"] and is listed there with why,
   as is the window's own F11.
-- Its `references`, in `references/`: `social-contract.json` (the error scrubber and the
+- Its `references`, vendored in `pitch/src/androidUnitTest/resources/references/`: `social-contract.json` (the error scrubber and the
   directory's paging and row actions in `ContractTest`; who may act and a mixed pitch's
-  engine in the desktop's `ContractTest`), `api-exchanges.json` (below), and API.md, PROTOCOL.md,
+  engine in the desktop's `ContractTest`), `api-exchanges.json` (below), `baseball-hand.json` (the hand's dial and
+  presses, copied into `HandFrameTest` and `HandStrokeTest`), and API.md, PROTOCOL.md,
   `solo-3.3-seed22.json`, `pitch-transition.json` (both of engines this app no longer
   carries) and `replay-north-south.json` for reading.
 - `contract/api-exchanges.json`, a recorded request and answer for every api route. The

@@ -18,17 +18,7 @@ class WatcherTest {
         val p=PlayedPitch()
         try {
             runBlocking(Dispatchers.Main) {
-                val seated=listOf(p.player("a","Lucky Larch"),p.player("b","Kind Kapok"))
-                for((i,g) in seated.withIndex()) {
-                    g.openInvitation(p.code)
-                    p.until("here") {g.pitch?.canWrite==true && p.members.size==i+1}
-                    if(g.welcomed)g.enter()
-                    val side=if(i==0)"A" else "B"
-                    g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
-                    p.until("side $side") {g.pitch!!.you in p.doc.child("teams").strings(side) && seated[0].pitch!!.canWrite}
-                }
-                seated[0].pitch!!.edit("setOptions",obj("options" to obj("togo" to "off")))
-                p.until("no throw to go") {seated[0].pitch!!.canWrite && p.doc.child("settings").str("togo")=="off"}
+                val seated=p.seated()
                 val watchers=listOf(p.player("c","Calm Cedar"),p.player("d","Brave Birch"))
                 for(g in watchers) {g.openInvitation(p.code,watch=true);p.until("watching") {g.pitch?.live==true}}
                 val (before,now)=watchers
@@ -41,10 +31,7 @@ class WatcherTest {
                 for(n in 1..throws) {
                     p.until("ready $n") {seated.count(p::mayThrow)==1}
                     val g=seated.single(p::mayThrow)
-                    val dial=g.session.state.child("dial");val t=dial.optJSONObject("timing") ?: JSONObject()
-                    val back=(dial.num("powerHi")+dial.num("powerLo"))/2;val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
-                    val power=n*10+back/t.num("descent",90.0)
-                    g.pressed(n*10.0);g.pressed(power);g.pressed(power+(back+stop)/t.num("sweep",400.0))
+                    throwOne(g,n)
                     p.until("throw $n") {p.seq==n && seated.all {it.pitch!!.seq==n && !it.session.busy}}
                 }
                 // neither board moves until the frames are counted below
@@ -70,6 +57,55 @@ class WatcherTest {
                     assertTrue(fast>=.8,"the last throw was cut short: $fast s")
                     assertTrue(fast<slow/2.5,"not caught up: $fast s against $slow s")
                 } finally {p.games+=watchers}
+            }
+        } finally {runBlocking(Dispatchers.Main) {p.close()}}
+    }
+
+    /** Two players on their sides, with no throw to go. */
+    private suspend fun PlayedPitch.seated():List<Game> {
+        val p=this
+        val seated=listOf(p.player("a","Lucky Larch"),p.player("b","Kind Kapok"))
+        for((i,g) in seated.withIndex()) {
+            g.openInvitation(p.code)
+            p.until("here") {g.pitch?.canWrite==true && p.members.size==i+1}
+            if(g.welcomed)g.enter()
+            val side=if(i==0)"A" else "B"
+            g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
+            p.until("side $side") {g.pitch!!.you in p.doc.child("teams").strings(side) && seated[0].pitch!!.canWrite}
+        }
+        seated[0].pitch!!.edit("setOptions",obj("options" to obj("togo" to "off")))
+        p.until("no throw to go") {seated[0].pitch!!.canWrite && p.doc.child("settings").str("togo")=="off"}
+        return seated
+    }
+    private fun throwOne(g:Game,n:Int) {
+        val dial=g.session.state.child("dial");val t=dial.optJSONObject("timing") ?: JSONObject()
+        val back=(dial.num("powerHi")+dial.num("powerLo"))/2;val stop=(dial.num("releaseHi")+dial.num("releaseLo"))/2
+        val power=n*10+back/t.num("descent",90.0)
+        g.pressed(n*10.0);g.pressed(power);g.pressed(power+(back+stop)/t.num("sweep",400.0))
+    }
+
+    /** The line goes while somebody watches, and a throw is made without them: the app comes back by itself, still
+     *  watching, and shows what was missed. */
+    @Test fun aWatcherWhoseLineDropsComesBackWatching() {
+        val p=PlayedPitch()
+        try {
+            runBlocking(Dispatchers.Main) {
+                val seated=p.seated()
+                val w=p.player("c","Calm Cedar")
+                w.openInvitation(p.code,watch=true);p.until("watching") {w.pitch?.live==true}
+                seated[0].pitch!!.start(stamp())
+                p.until("start") {p.games.all {it.page==Page.BOARD && it.pitch!!.live}}
+                val you=w.pitch!!.you
+                assertTrue(assertNotNull(p.members.getValue(you).ws).close(1001,"cut"))
+                p.until("cut off") {!w.pitch!!.live}
+                assertTrue(w.pitch!!.watching,"still a watcher while the line is gone")
+                p.until("ready") {seated.count(p::mayThrow)==1}
+                throwOne(seated.single(p::mayThrow),1)
+                p.until("back") {w.pitch!!.live && w.pitch!!.seq==1 && !w.session.busy && seated.all {!it.session.busy}}
+                assertTrue(w.pitch!!.watching)
+                assertEquals(you,w.pitch!!.you)
+                assertEquals(Page.BOARD,w.page)
+                assertEquals(p.hash,w.session.engine.call("hash").str("hash"))
             }
         } finally {runBlocking(Dispatchers.Main) {p.close()}}
     }
