@@ -72,6 +72,21 @@ class DroppedThrowTest {
         assertEquals(1,acts().size)
         ready().throwNow(20.0);landed(2)
     }
+    /** Let go of and gone the same moment, before the throw is worked out: it still counts. */
+    private suspend fun PlayedPitch.goneAtOnce(go:(Game)->Unit) {
+        val g=ready();val other=games.single {it!==g}
+        g.session.slice=obj("steps" to 1)
+        g.throwNow(10.0)
+        assertTrue(g.session.pending,"the throw is still being worked out")
+        assertEquals(0,acts().size)
+        go(g)
+        until("the throw counts") {seq==1 && other.pitch!!.seq==1}
+        assertEquals(1,ids().size)
+    }
+    @Test fun aThrowCountsWhenTheAppClosesAtOnce()=with {goneAtOnce {leave(it)}}
+    @Test fun aThrowCountsWhenThePlayerGoesHomeAtOnce()=with {goneAtOnce {it.home()}}
+    @Test fun aThrowCountsWhenThePlayerWatchesAtOnce()=with {goneAtOnce {it.justWatch(it.pitch!!)}}
+    @Test fun aThrowCountsWhenTheWindowIsMinimizedAtOnce()=with {goneAtOnce {it.minimized()}}
     /** The other player misses a throw while away, and has it when they are back. */
     @Test fun aThrowMadeWhileTheOtherIsAwayIsTheirsOnReturn()=with {
         val g=ready();val other=games.single {it!==g}

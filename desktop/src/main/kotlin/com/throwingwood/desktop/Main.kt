@@ -113,7 +113,7 @@ internal fun Game.keys(event:KeyEvent,keyboard:Keyboard):Boolean {
                     game.active=true
                     game.cameBack()
                 }
-                override fun windowIconified(event:WindowEvent) { game.hidden=true;game.session.holdRace() }
+                override fun windowIconified(event:WindowEvent) { game.minimized() }
                 override fun windowDeiconified(event:WindowEvent) { game.hidden=false }
             }
             // Intercept AWT before Compose wraps the native event or moves Tab focus.

@@ -401,7 +401,10 @@ class Session(engine: Engine) {
     private var pause = 0.0
     private var elapsed = 0.0
     private var replayLane:String?=null
-    private var pending = false
+    /** A throw let go of and not worked out yet: nobody has been told of it. */
+    var pending = false; private set
+    /** How much of a throw one frame works out. A test gives less, for a slow machine. */
+    var slice = obj("budgetMs" to 4)
     private var playing = false
     private var recording = JSONObject()
     private var hits = listOf<JSONObject>()
@@ -734,7 +737,7 @@ class Session(engine: Engine) {
         }
     }
     private fun begin(method: String, args: JSONObject) {
-        val f = engine.call(method,args.put("slice",obj("budgetMs" to 4)))
+        val f = engine.call(method,args.put("slice",slice))
         // a baton of the throw to go together is told, not made: it lands when the other side's is in
         if(f.has("action") && !f.has("recording") && togoCounts)return togoMade(f.getJSONObject("action"))
         if (f.has("action") || f.has("recording") || f.optBoolean("inFlight") || method=="replayStep") {
@@ -890,7 +893,7 @@ class Session(engine: Engine) {
             return
         }
         if (pending) {
-            val f=engine.call("advance",obj("budgetMs" to 4))
+            val f=engine.call("advance",slice)
             if (!f.optBoolean("inFlight")) { accept(f); if (!playing) return }
         }
         if (playing) {
@@ -1021,6 +1024,9 @@ class Session(engine: Engine) {
         engine.call("restore",obj("snap" to track.str("snap"),"strict" to true,"names" to "check"))
         refresh()
     }
+    /** A throw just let go of is worked out to its end and given to the pitch: this device is about to
+     *  leave the pitch or stop drawing, and has no later frame for it. */
+    fun sendThrow() { if(mode==Mode.ONLINE && pending)accept(engine.call("finish")) }
     fun abandon() { telling=false;skipping=false;pending=false;playing=false;pause=0.0;stroke.cancel();opened++ }
     fun skip() {
         if (skipping) return

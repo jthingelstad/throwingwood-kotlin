@@ -114,6 +114,8 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     /** The window is minimized: nothing is drawn, and a race against the computer waits. */
     var hidden by mutableStateOf(false)
     override val asleep get()=hidden || confirmed!=null
+    /** Out of sight: a throw just let go of goes to the pitch first, since no frame comes to finish it. */
+    fun minimized() {hidden=true;session.holdRace();attempt {session.sendThrow()}}
     /** A match this player is in is not over, whatever page is open over it (the web's leave-guard). */
     val inPlay get()=(page==Page.BOARD || overBoard) && session.kind!="over" && when(session.mode) {
         Session.Mode.BACKYARD -> true
@@ -442,6 +444,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         counts.flush()
         matchEnd.clear()
         generation++
+        session.sendThrow()
         pitch?.leave()
         scope.cancel()
         if(transport.isInitialized())api.retire()

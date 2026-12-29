@@ -435,7 +435,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
     suspend fun until(label:String,seconds:Int=40,done:()->Boolean) {
         val end=System.nanoTime()+seconds*1_000_000_000L
         while(System.nanoTime()<end) {
-            games.forEach {if(it.page==Page.BOARD)it.session.tick(.016)}
+            games.forEach {if(it.page==Page.BOARD && !it.hidden)it.session.tick(.016)}
             if(done())return
             delay(16)
         }

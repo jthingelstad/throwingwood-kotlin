@@ -38,6 +38,7 @@ internal fun Game.arrive(p:JSONObject,mode:KubbMode) {
 }
 /** The same pitch as a watcher: the player's place there is given up first. */
 fun Game.justWatch(r:Pitch) {
+    session.sendThrow()
     r.leave(true)
     again(r.code,true)
 }

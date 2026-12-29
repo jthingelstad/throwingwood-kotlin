@@ -707,6 +707,7 @@ abstract class GameCore(
     protected fun leavePitch() {
         quietEmotes()
         val left=pitch!=null
+        session.sendThrow()
         pitch?.leave(); pitch=null;arriving=null;replaysPitch=false
         // a card about the pitch that was left goes with it
         if(left)over=null
@@ -737,6 +738,7 @@ abstract class GameCore(
         require(Transport.validCode(id))
         coming=null;inviting=false
         if(pitch!=null)over=null
+        session.sendThrow()
         pitch?.leave()
         if(moved)quietEmotes()
         if(session.mode==Session.Mode.ONLINE) session.abandon()

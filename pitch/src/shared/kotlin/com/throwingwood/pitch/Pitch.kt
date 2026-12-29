@@ -391,6 +391,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  A watcher has nothing to keep, so theirs is given up, as is a place given up on purpose ([forGood]). */
     fun leave(forGood: Boolean=observer) {
         inbound.clear()
+        // made while the whole match was asked for: nothing sends them later
+        if(connected && resyncing)own.filter {!it.held}.forEach {send(it.frame)}
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
         if(forGood)socket?.send("""{"t":"leave"}""")
         socket?.close(1000,null)
