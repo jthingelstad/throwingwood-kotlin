@@ -139,9 +139,12 @@ class ResignTest {
         assertNotEquals(before,host.session.engine.call("hash").str("hash"))
     }
     /** Too much at once for the pitch: it goes again by itself, and nothing is said. */
-    @Test fun aResignationInARushGoesAgain()=match {
+    @Test fun aResignationInARushGoesAgain()=rushed("rate")
+    /** The pitch drops messages that come too fast, and does not say which. */
+    @Test fun aResignationDroppedUnsaidGoesAgain()=rushed("rate-unsaid")
+    private fun rushed(why:String)=match {
         val host=standIn()
-        pitch.refuseNext="rate"
+        pitch.refuseNext=why
         host.resign()
         until("in") {pitch.acts().size==1 && host.pitch!!.canWrite}
         assertEquals(2,resigned().size)

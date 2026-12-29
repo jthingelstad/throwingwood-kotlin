@@ -1029,6 +1029,17 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     scope.launch {delay(1000);if(epoch==generation && !left && mine in own)socket?.send(mine.frame.toString())}
                     return
                 }
+                if(connected && f.str("code")=="rate" && f.str("re").isEmpty() && (resyncing || own.any {!it.held})) {
+                    // past the budget for messages the pitch drops them and does not say which: all of
+                    // them again in a moment (one it had all the same is only answered again)
+                    val epoch=generation
+                    scope.launch {
+                        delay(1000)
+                        if(epoch!=generation || left)return@launch
+                        if(resyncing)send(obj("t" to "resync")) else own.filter {!it.held}.forEach {send(it.frame)}
+                    }
+                    return
+                }
                 if(f.str("re")=="emote") {
                     if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
                     return // never clear an unrelated throw in flight
