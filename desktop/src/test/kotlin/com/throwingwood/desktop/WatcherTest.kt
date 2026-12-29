@@ -96,11 +96,15 @@ class WatcherTest {
                 seated[0].pitch!!.start(stamp())
                 p.until("start") {p.games.all {it.page==Page.BOARD && it.pitch!!.live}}
                 val you=w.pitch!!.you
+                // kept out until the throw is made: the first try to come back may follow at once
+                p.shut+=you
                 assertTrue(assertNotNull(p.members.getValue(you).ws).close(1001,"cut"))
                 p.until("cut off") {!w.pitch!!.live}
                 assertTrue(w.pitch!!.watching,"still a watcher while the line is gone")
                 p.until("ready") {seated.count(p::mayThrow)==1}
                 throwOne(seated.single(p::mayThrow),1)
+                p.until("thrown without them") {p.seq==1 && w.pitch!!.seq==0}
+                p.shut-=you
                 p.until("back") {w.pitch!!.live && w.pitch!!.seq==1 && !w.session.busy && seated.all {!it.session.busy}}
                 assertTrue(w.pitch!!.watching)
                 assertEquals(you,w.pitch!!.you)
