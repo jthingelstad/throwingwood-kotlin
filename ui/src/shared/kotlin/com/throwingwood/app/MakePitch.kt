@@ -3,6 +3,7 @@ package com.throwingwood.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -36,6 +37,9 @@ class PitchDraft {
     var pin by mutableStateOf("")
     var said by mutableStateOf("")
     var refused by mutableStateOf("")
+    /** Counts them, so the same refusal twice moves the card twice. */
+    var refusals by mutableStateOf(0)
+    fun refuseName(words:String) {refused=words;refusals++}
     var offers by mutableStateOf(emptyList<String>())
     var busy by mutableStateOf(false)
     /** Made to play a friend: its link is sent next. */
@@ -133,7 +137,7 @@ private val makeWords=mapOf(
         val pin=if(d.locked)d.pin else ""
         if(d.locked && pin.length!=4) {d.said=BAD_PIN;return}
         if(d.mode=="nearby" && d.point==null) {d.said=NO_POINT;return}
-        if(shape!=null && !shape.optBoolean("ok")) {d.refused=nameWord(shape.str("why"));return}
+        if(shape!=null && !shape.optBoolean("ok")) {d.refuseName(nameWord(shape.str("why")));return}
         val data=obj("any" to true,"name" to (shape?.str("text",d.name) ?: JSONObject.NULL),"mode" to d.mode,
             "scene" to g.sceneFor(KubbMode.KUBB),"pin" to pin.ifEmpty {null},"point" to d.point.takeIf {d.mode=="nearby"})
         g.beforeHosting {
@@ -148,7 +152,7 @@ private val makeWords=mapOf(
                 catch(e:Refusal) {
                     val why=e.payload.str("why")
                     if(e.message=="bad-name" && why.isNotEmpty()) {
-                        d.refused=nameWord(why)
+                        d.refuseName(nameWord(why))
                         d.offers=(e.payload.optJSONArray("suggestions") ?: JSONArray()).strings().filter(String::isNotEmpty).take(3)
                     } else d.said=makeWords[e.message] ?: NOT_MADE
                 } catch(_:Exception) {d.said=UNREACHED}
@@ -159,19 +163,24 @@ private val makeWords=mapOf(
     val scroll=rememberScrollState()
     // what it has to say stands last, often under the fold
     LaunchedEffect(d.said) {if(d.said.isNotEmpty()) {withFrameNanos { };scroll.animateScrollTo(scroll.maxValue)}}
+    // and a refused name is said under the name, which may be past the top
+    val nameSays=remember {BringIntoViewRequester()}
+    LaunchedEffect(d.refusals) {if(d.refused.isNotEmpty()) {withFrameNanos { };nameSays.bringIntoView()}}
     Column(Modifier.weight(1f,false).verticalScroll(scroll).padding(20.dp,16.dp,20.dp,16.dp)) {
         CardTitle(tx("New pitch"))
         Note(tx("You can't change who can join or the PIN later."))
         if(typed)Step(null) {
             Row(verticalAlignment=Alignment.CenterVertically) {Label(tx("Name"));Copy(" "+tx("(optional)"),size=14)}
-            InkField(d.name,tx("Name"),placeholder=tx("Like Lakeside Lawn"),words=true,done={make()}) {d.name=it.take(NAME_MAX);d.refused="";d.offers=emptyList()}
-            Note(tx(when {
-                d.refused.isNotEmpty() -> d.refused
-                shape==null -> "No name? It goes by its tag."
-                shape.optBoolean("ok") -> "Looks good."
-                else -> nameWord(shape.str("why"))
-            }),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
-            NameOffers(d.offers) {d.name=it;d.refused="";d.offers=emptyList()}
+            Column(Modifier.bringIntoViewRequester(nameSays),Arrangement.spacedBy(8.dp)) {
+                InkField(d.name,tx("Name"),placeholder=tx("Like Lakeside Lawn"),words=true,done={make()}) {d.name=it.take(NAME_MAX);d.refused="";d.offers=emptyList()}
+                Note(tx(when {
+                    d.refused.isNotEmpty() -> d.refused
+                    shape==null -> "No name? It goes by its tag."
+                    shape.optBoolean("ok") -> "Looks good."
+                    else -> nameWord(shape.str("why"))
+                }),Modifier.semantics {liveRegion=LiveRegionMode.Polite})
+                NameOffers(d.offers) {d.name=it;d.refused="";d.offers=emptyList()}
+            }
         }
         Step(tx("Who can find it")) {
             Segments(listOf("invite","open","nearby"),d.mode,Modifier.fillMaxWidth()) {d.mode=it;d.said=""}
