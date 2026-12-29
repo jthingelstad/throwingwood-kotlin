@@ -486,7 +486,7 @@ class Game(val context: Application,scope:CoroutineScope):
         backyard=backyard.copy(level=level);persist()
         pitch?.setThrow(level)
     }
-    fun close() { counts.flush();pitch?.leave();engines.close() }
+    fun close() { counts.flush();session.sendThrow();pitch?.leave();engines.close() }
 }
 
 internal val Game.accounts get() = true

@@ -50,7 +50,7 @@ import kotlin.math.*
     var active by remember {mutableStateOf(true)}
     // (turning the phone is not leaving the app)
     val activity=androidx.activity.compose.LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;g.asleep=true;s.stroke.cancel();if(activity?.isChangingConfigurations!=true)s.holdRace();g.revision++}
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {active=false;g.asleep=true;s.stroke.cancel();g.attempt {s.sendThrow()};if(activity?.isChangingConfigurations!=true)s.holdRace();g.revision++}
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {active=true;g.asleep=false}
     var kingTime by remember {mutableFloatStateOf(1f)}
     var seen by remember {mutableIntStateOf(s.kingMoment)}
