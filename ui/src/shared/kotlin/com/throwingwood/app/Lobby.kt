@@ -540,7 +540,7 @@ internal fun Game.pitchMenu(r:Pitch,door:LobbyDoor)=lobbyCard(r,phrases(LobbyWor
     Column(Modifier.padding(end=30.dp)) {
         Heading(v.title,28,Modifier.semantics {heading()})
         val sub=listOfNotNull(if(v.quick)tx(LobbyWords.QUICK_LINE) else LobbyWords.MODES[v.record.str("mode")]?.let {tx(it)},
-            v.record.child("maker").str("name").takeIf {it.isNotEmpty()}?.let {tx("made by {0}",it)},v.tag.takeIf {it.isNotEmpty()}).joinToString(" · ")
+            v.record.child("maker").str("name").takeIf {it.isNotEmpty()}?.let {tx("made by {0}",it)},v.tag.takeIf {it.isNotEmpty() && it!=v.title}).joinToString(" · ")
         if(sub.isNotEmpty())Copy(sub,color=Muted)
     }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
