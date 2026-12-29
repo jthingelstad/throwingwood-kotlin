@@ -195,7 +195,7 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             if(opened.isEmpty())KingCue(s,Modifier.align(Alignment.BottomEnd).padding(end=parts.pad,bottom=parts.pad+120.dp))
             Column(Modifier.align(Alignment.BottomEnd).padding(parts.pad).width(parts.width),Arrangement.spacedBy(12.dp)) {
                 val button=keys?.throws ?: tx("Space").takeIf {keyboard}
-                Box(Modifier.fillMaxWidth().height(44.dp).clip(Round)
+                Box(Modifier.fillMaxWidth().height(44.dp).alpha(s.throwAlpha).clip(Round)
                         .background(if(phase==TimedThrow.Phase.RELEASE)Gold else Paper).handFace(phase).throwClick(g),Alignment.Center) {
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                         button?.let {KeyCap(it)}

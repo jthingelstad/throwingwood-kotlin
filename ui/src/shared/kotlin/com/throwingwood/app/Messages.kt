@@ -32,5 +32,8 @@ class Messages(
     return remember(tag) { Messages(tag) }
 }
 
+/** THROW while a race counts to GO, when only the aim may be set (the web's .look-hint.wait). */
+val Session.throwAlpha get()=if(counting && stroke.phase==TimedThrow.Phase.THROW).45f else 1f
+
 @Composable internal fun Session.stepLabel(step:TimedThrow.Phase=stroke.phase)=
     messages()("timedHand."+step.name.lowercase())

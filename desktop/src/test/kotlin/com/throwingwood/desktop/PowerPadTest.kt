@@ -71,4 +71,16 @@ class PowerPadTest {
         meter.buy(obj("id" to "boulder","ok" to true,"aim" to "point","targets" to obj("x0" to -2,"y0" to 1,"x1" to 2,"y1" to 3,"r" to .35)));render()
         assertNotNull(assertNotNull(g.session.fx.targets).at)
     }
+    /** At rest nothing is drawn again, and a flash is drawn until it has gone. */
+    @Test fun aMeterAtRestAsksForNoFrames()=board(KubbMode.POWER) {g,_,_->
+        val meter=assertNotNull(g.meter)
+        val end=System.nanoTime()+5_000_000_000
+        while(meter.step(false) && System.nanoTime()<end)Thread.sleep(16)
+        repeat(5) {assertFalse(meter.step(false))}
+        meter.heat["A"]=.05
+        assertTrue(meter.step(false))
+        while(meter.heat.getValue("A")>0)meter.step(false)
+        meter.step(false)
+        assertFalse(meter.step(false),"it has come to rest")
+    }
 }

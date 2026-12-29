@@ -83,5 +83,5 @@ import org.json.JSONObject
     }
 }
 /** The app's version and the engine's, or one number when they are the same. */
-internal fun versionLabel(engine:String,app:String=gameVersion)=if(app==engine)app else "$app ($engine)"
+fun versionLabel(engine:String,app:String=gameVersion)=if(app==engine)app else "$app ($engine)"
 @Composable internal fun VersionLine(g:Game)=Copy("Throwing Wood "+versionLabel(g.engine.version),color=Muted,size=14)

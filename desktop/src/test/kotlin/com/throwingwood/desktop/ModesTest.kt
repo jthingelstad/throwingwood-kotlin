@@ -473,8 +473,10 @@ class ModesTest {
                 s.tick(1.0)
                 // the count: the aim may be set (RaceTest), the throw waits for GO
                 assertEquals("countdown",s.variant.str("phase"))
+                assertEquals(.45f,s.throwAlpha,"THROW is dimmed")
                 s.tick(5.0)
                 assertTrue(s.ready)
+                assertEquals(1f,s.throwAlpha)
                 assertEquals("race",s.variant.str("phase"))
                 assertEquals(if(mode==KubbMode.MANY)8 else 2,s.variant.child("lanes").length())
                 picture(g,mode.name)
