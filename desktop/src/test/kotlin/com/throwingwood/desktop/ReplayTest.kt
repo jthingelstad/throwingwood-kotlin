@@ -187,4 +187,43 @@ class ReplayTest {
             }}
         } finally {dir.deleteRecursively()}
     }
+
+    /** A match carried on has its own bots, whatever was chosen for the next one since; so has its end. */
+    @Test fun aMatchCarriedOnKeepsItsOwnBots()=SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("tw-bots").toFile()
+        try {
+            Game(dir,null,false).use {g->
+                val s=g.session
+                g.backyard=g.backyard.copy(a=listOf("pro"),b=listOf("club","beginner"))
+                s.open(Session.Mode.BACKYARD,g.backyard.options("Rowan").put("seed",41),"easy")
+                val kept=org.json.JSONObject(s.track.toString())
+                val own=mapOf("A" to listOf("pro"),"B" to listOf("club","beginner"))
+                assertEquals(own,s.bots)
+                g.backyard=g.backyard.copy(a=List(5) {"pro"},b=List(6) {"pro"})
+                s.open(Session.Mode.BACKYARD,kept,"easy")
+                assertEquals(own,s.bots)
+                // one against one, the bot's level is said another way
+                g.backyard=g.backyard.copy(a=emptyList(),b=listOf("club"))
+                s.open(Session.Mode.BACKYARD,g.backyard.options("Rowan").put("seed",41),"easy")
+                val single=org.json.JSONObject(s.track.toString())
+                g.backyard=g.backyard.copy(b=List(6) {"pro"})
+                s.open(Session.Mode.BACKYARD,single,"easy")
+                assertEquals(mapOf("A" to emptyList(),"B" to listOf("club")),s.bots)
+                assertEquals("club",s.computer)
+            }
+        } finally {dir.deleteRecursively()}
+    }
+    /** A replay this app has no engine for leaves the player where they were. */
+    @Test fun aReplayThatCannotBeShownChangesNothing()=SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("tw-old").toFile()
+        try {
+            Game(dir,null,false).use {g->
+                g.session.open(Session.Mode.BACKYARD,g.backyard.options("Rowan").put("seed",41),"easy")
+                g.page=Page.END
+                assertFailsWith<NotCarried> {g.replayLocal(obj("engine" to "0.1.0","start" to "x"))}
+                assertEquals(Page.END,g.page)
+                assertEquals(Session.Mode.BACKYARD,g.session.mode)
+            }
+        } finally {dir.deleteRecursively()}
+    }
 }

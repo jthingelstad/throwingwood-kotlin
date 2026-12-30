@@ -198,6 +198,8 @@ class Game(val context: Application,scope:CoroutineScope):
             session.reduced=reduced
             loaded=true
             launch { keepAlertLanguage() }
+            // the session ended on another device: whatever was asked, nobody is signed in here now
+            launch { api.sessions.collect { here->if(!here && signed)clearAccount() } }
             persist()
             refreshLists()
             for (path in listOf("versions.json","look.json","names-words.json")) {
@@ -325,7 +327,7 @@ class Game(val context: Application,scope:CoroutineScope):
             Page.LOBBY,Page.END -> home()
             else -> {
                 page=pages.removeLastOrNull() ?: Page.PLAY
-                ends()
+                if(!toLobby())ends()
                 if(page==Page.PLAY)cameBack()
             }
         }
@@ -379,11 +381,12 @@ class Game(val context: Application,scope:CoroutineScope):
             tab(Page.END)
         } else home()
     }
-    fun replayLocal(t:JSONObject)=replay(t)
-    fun replay(t:JSONObject=session.track) {
-        if(session.mode!=Session.Mode.REPLAY)replayReturn=page==Page.END && session.mode==Session.Mode.BACKYARD
+    fun replayLocal(t:JSONObject) {
         // on the engine it was recorded with; one this build does not carry is a record only
         val recorded=try { engines.engineFor(t.str("engine")) } catch(e:NotCarried) { error=EngineWords.OLD_REPLAY; return }
+        val back=page==Page.END && session.mode==Session.Mode.BACKYARD
+        home() // the pitch is left first, or its next frame would take the board
+        replayReturn=back
         useEngine(recorded)
         session.open(Session.Mode.REPLAY,t)
         tab(Page.BOARD)

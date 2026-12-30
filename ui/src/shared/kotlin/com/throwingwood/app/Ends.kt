@@ -42,7 +42,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
     val winner=s.winner
     val me=g.endSide
     val players=pitch?.match?.child("players")
-    val bot=if(pitch==null)g.backyard.b.first() else pitch.computerLevel
+    val bot=if(pitch==null)g.matchBots("B").first() else pitch.computerLevel
     fun name(side:String):String {
         if(side==me)return tx("You")
         val team=need.child("teams").str(side,tx("Team {0}",side))
@@ -51,7 +51,7 @@ private val Game.endSide get()=if(pitch==null)"A" else pitch?.playingSide
     }
     fun faces(side:String)=when {
         pitch==null -> {
-            val levels=if(side=="A")g.backyard.a else g.backyard.b
+            val levels=g.matchBots(side)
             (if(side=="A")listOf(if(g.signed)Who("Art/avatars/${g.face}-256.png") else Who.GUEST) else emptyList())+levels.map(Who::bot)
         }
         need.child("teams").str(side)=="Computer" -> listOf(Who.bot(bot))

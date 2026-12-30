@@ -44,7 +44,7 @@ internal fun Game.sideLook(k:String,level:String?,tx:Phrases):Pair<String,Who> {
     val team=s.need.child("teams").str(k).ifBlank {tx("Team {0}",k)}
     val mine=s.viewerSide
     val players=room?.match?.child("players")?.items(k).orEmpty()
-    val bots=if(k=="A")backyard.a else backyard.b
+    val bots=matchBots(k)
     val many=if(solo)s.gameMode==KubbMode.KUBB && bots.size+(if(k=="A")1 else 0)>1 else players.size>1
     val whole=if(solo)k!="A" else if(room!=null)team=="Computer" || players.size==1 && players[0].optBoolean("cpu") else level!=null && team=="Computer"
     val who=when {

@@ -2,6 +2,8 @@ package com.throwingwood.pitch
 
 import com.throwingwood.engine.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.*
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
@@ -40,6 +42,9 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
     @Volatile private var closed = false
     @Volatile private var session = vault.read("account")
     val signedIn get() = session!=null
+    private val here=MutableStateFlow(session!=null)
+    /** [signedIn] as it changes, whichever request changed it. */
+    val sessions=here.asStateFlow()
     @Volatile private var kept = vault.read("owner").orEmpty()
     /** The signed-in account's id, kept with its session so a launch with no signal still knows
      *  whose games are on this device. It names an owner and grants nothing. "" signed out. */
@@ -119,6 +124,7 @@ class Transport(val endpoints: Endpoints, val vault: Credentials, val version: S
                         claimed()
                         session=if (login) "$name=${new!!.value}" else null
                         vault.put("account",session)
+                        here.value=session!=null
                         keepOwner(if (login) result.child("account").str("id") else "")
                     } else if (res.isSuccessful && (path=="account" || path==HomeAnswers.HOME) && method=="GET") result.child("account").str("id")
                         .takeIf { it.isNotBlank() }?.let(::keepOwner)

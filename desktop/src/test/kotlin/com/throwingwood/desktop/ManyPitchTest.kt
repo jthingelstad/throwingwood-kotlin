@@ -133,4 +133,33 @@ class ManyPitchTest {
         assertEquals(listOf("a","b","c"),ModePitch.racers(obj("teams" to obj("A" to JSONArray(listOf("a","c")),"B" to JSONArray(listOf("b"))))))
         assertEquals(listOf("A","B","E"),ModePitch.sidesIn(obj("E" to 1,"B" to 1,"A" to 1,"note" to 1)))
     }
+
+    /** Twelve lanes in a small window: whoever watches sees every one of them, the last in its gold. */
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @Test fun twelveLanesFitASmallWindow()=shared(PlayedPitch("speed","many")) {
+        val people=(1..12).map {i->
+            player("p$i","Plucky Pine").also {it.openInvitation(code);until("in $i") {it.pitch?.live==true && ModePitch.racers(doc).size==i}}}
+        val fan=player("fan","Kind Kapok");fan.openInvitation(code,watch=true)
+        until("ready") {fan.pitch?.live==true && people[0].pitch!!.canWrite}
+        people[0].pitch!!.startRace {stamp()}
+        until("start") {fan.page==Page.BOARD && fan.pitch!!.n==1}
+        assertEquals(12,fan.session.variant.child("lanes").length())
+        for((w,h) in listOf(900 to 600,1280 to 800)) {
+            val scene=androidx.compose.ui.ImageComposeScene(w,h,androidx.compose.ui.unit.Density(1f)) {DesktopUI(fan)}
+            val file=java.io.File("build/review/modes","TWELVE-$w.png").apply {parentFile.mkdirs()}
+            try {
+                var time=System.nanoTime()
+                repeat(4) {scene.render(time.also {time+=100_000_000}).close()}
+                scene.render(time).use {file.writeBytes(it.encodeToData()!!.bytes)}
+            } finally {scene.close()}
+            val image=javax.imageio.ImageIO.read(file)
+            // the last tile's coloured head, as wide as a name needs
+            val rows=(0 until h/3).count {y->
+                var run=0;var most=0
+                for(x in w/2 until w) {run=if(image.getRGB(x,y) and 0xffffff==0xffd23f)run+1 else 0;most=maxOf(most,run)}
+                most>=16
+            }
+            assertTrue(rows>=8,"$w by $h: the last lane is not to be seen ($rows)")
+        }
+    }
 }

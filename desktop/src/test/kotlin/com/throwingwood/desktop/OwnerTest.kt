@@ -40,14 +40,17 @@ class OwnerTest {
                 server.enqueue(MockResponse().setResponseCode(503))
                 assertFailsWith<Refusal> { offline.send("account") }
                 assertEquals("one",offline.owner,"a failed read takes nothing away")
+                assertTrue(offline.sessions.value)
                 server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":"signed-out"}"""))
                 assertFailsWith<Refusal> { offline.send("account") }
                 assertEquals("",offline.owner)
                 assertFalse("owner" in store || "account" in store || "player" in store)
                 assertNull(offline.player)
+                assertFalse(offline.sessions.value,"whoever shows the account hears that it went")
                 server.enqueue(account("two").addHeader("Set-Cookie","tw_session=two; Max-Age=3600; Path=/"))
                 offline.send("account/verify","POST",obj())
                 assertEquals("two",offline.owner)
+                assertTrue(offline.sessions.value)
                 assertEquals("two",launch().owner)
                 store.remove("account")
                 assertEquals("",launch().owner,"an owner without a session is nobody")

@@ -567,7 +567,7 @@ abstract class GameCore(
         if(t.str("owner").isEmpty() && guestHere && (staged==null || staged.target?.mode==KubbMode.KUBB)) {
             val winner=session.need.child("winner").str("winner")
             guestGames?.keep(obj("kind" to "device","uuid" to t.str("uuid"),"scene" to t.str("scene",backyard.scene),
-                "vs" to JSONArray(backyard.b.map(phrases::bot)),"with" to JSONArray(backyard.a.map(phrases::bot)))
+                "vs" to JSONArray(matchBots("B").map(phrases::bot)),"with" to JSONArray(matchBots("A").map(phrases::bot)))
                 .also {if(winner=="A" || winner=="B")it.put("won",winner=="A")})
         }
         if(staged==null)checkpoints.clear() else staged.save(t,session.stroke.level)
@@ -687,6 +687,18 @@ abstract class GameCore(
         r.showAgain()
         return true
     }
+    /** The pitch went back to its lobby: the board or the end card in front gives way to it, at
+     *  once or when the page over it is closed. True when it did. */
+    protected fun toLobby():Boolean {
+        val r=pitch ?: return false
+        val its=session.mode==Session.Mode.ONLINE || replayReturn && session.mode==Session.Mode.REPLAY
+        if(r.n!=0 || !r.connected || !its || page!=Page.BOARD && page!=Page.END)return false
+        showPage(Page.LOBBY)
+        return true
+    }
+    /** The bots on [side] of the solo match on the board, by their levels: its own, whatever was
+     *  chosen for the next one since. */
+    internal fun matchBots(side:String)=session.bots?.let {it[side].orEmpty()} ?: if(side=="A")backyard.a else backyard.b
     /** Joined [r], before it connects. */
     protected open fun joined(r:Pitch,watch:Boolean,make:Boolean) {}
     /** A new match on [r] is on the board. */
@@ -761,7 +773,7 @@ abstract class GameCore(
                 && pitch===r && page!=Page.LOBBY) { matchEnd.clear(); session.abandon(); showPage(Page.LOBBY) }
             pitchChanged(r)
             if(pitch===r)(this as Game).arrived(r)
-            if(r.n==0 && r.connected && (session.mode==Session.Mode.ONLINE || replayReturn && session.mode==Session.Mode.REPLAY) && page in listOf(Page.BOARD,Page.END)) showPage(Page.LOBBY)
+            if(pitch===r)toLobby()
             revision++
         }
         // the host picked another game for everybody here: they are all in its lobby
