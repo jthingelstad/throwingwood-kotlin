@@ -30,7 +30,7 @@ class PublicModes(root:File) {
     fun update(data:JSONObject):Boolean {
         val next=parse(data) ?: return false
         config=next
-        file.save(obj("engine" to "4.1",
+        file.keep(obj("engine" to "4.1",
             "disabled" to JSONArray(next.disabled.toList()),"beta" to JSONArray(next.beta.toList())))
         return true
     }
@@ -55,15 +55,15 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
         // throw must not turn a new 4.x installation into an upgrade.
         if(state.has("returning"))return
         returning=prior
-        file.save(state.put("returning",prior))
+        file.keep(state.put("returning",prior))
     }
     /** They have played, here or on another device. */
     fun played() {
-        if(!returning) {returning=true;file.save(state.put("returning",true))}
+        if(!returning) {returning=true;file.keep(state.put("returning",true))}
     }
     private fun first(key:String,event:Counts.Event) {
         if(!eligible() || state.optBoolean(key))return
-        file.save(state.put(key,true))
+        file.keep(state.put(key,true))
         count(event)
     }
     fun finish(hand:Boolean) {
@@ -81,7 +81,7 @@ class HandProgress(root:File,private val eligible:()->Boolean={true},private val
         if(n>12)return
         state.put("released",n)
         if(n==1)count(Counts.Event.HAND_STARTED)
-        if(!hit)file.save(state) else first("hit",when(n) {
+        if(!hit)file.keep(state) else first("hit",when(n) {
             1 -> Counts.Event.HIT_1
             in 2..3 -> Counts.Event.HIT_3
             in 4..6 -> Counts.Event.HIT_6

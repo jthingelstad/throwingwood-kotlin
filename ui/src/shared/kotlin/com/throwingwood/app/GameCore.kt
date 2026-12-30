@@ -808,6 +808,7 @@ abstract class GameCore(
                 session.refresh()
             }
         }
+        r.rosterChanged={if(pitch===r && session.mode==Session.Mode.ONLINE && !session.busy)session.refresh()}
         r.onMove={ result,action ->
             if(r.race)session.refresh() else {session.stroke.cancel();session.remote(result,action)}
         }

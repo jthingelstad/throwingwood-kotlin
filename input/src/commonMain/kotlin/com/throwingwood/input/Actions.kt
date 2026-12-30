@@ -115,6 +115,8 @@ class Repeater(private val delay:Double=.34,private val rate:Double=.11) {
  * With a [repeater], a stick or hat held past the threshold repeats its direction. */
 class Axes(private val repeater:Repeater?=null) {
     private val held = mutableMapOf<Pair<Control,Boolean>,Int>()
+    /** Lets go of the directions: their release may never be seen. A trigger still down is not a new press. */
+    fun release() { held.keys.removeAll { it.first!=Control.TRIGGER } }
     fun axis(control:Control,vertical:Boolean,value:Float,source:Source,time:Double): Press? {
         val key = control to vertical
         val previous = held[key] ?: 0

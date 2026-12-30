@@ -39,7 +39,7 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     // the innings picked last (the web's `mode`, `modeLevels` and `modeOptions`).
     private val choices=Checkpoints(root,"home-modes")
     private val chosen=if(choices.exists)runCatching {choices.read()}.getOrNull() ?: obj() else obj()
-    private fun choose(key:String,value:Any) {choices.save(chosen.put(key,value))}
+    private fun choose(key:String,value:Any) {choices.keep(chosen.put(key,value))}
     var home by mutableStateOf(HomeMode.entries.find {it.id==chosen.str("mode")} ?: HomeMode.KUBB)
         private set
     /** [keep] is for one the player may open: a locked one is only looked at. */
@@ -145,7 +145,9 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
     /** The lesson opens by itself only before a new player's first game on their own or first practice (the
      * web's newPlayer; Jamie, 2026-12-27): never for a device that has thrown or an account with games, and
      * never on the way to a pitch. How to throw opens it for anybody. */
-    val needsLesson get()=!taught.exists && progress.newcomer
+    val needsLesson get()=!handTaught && progress.newcomer
+    private var toldNow=false
+    private val handTaught get()=toldNow || taught.exists
     fun abandon() { lesson=null }
 
     fun start(game:Game,which:Target,resume:Boolean,scene:String,teach:Boolean=false) {
@@ -167,8 +169,9 @@ internal class LocalGames(private val root:File,count:(Counts.Event)->Unit,canTr
 
     fun finishLesson(game:Game,skip:Boolean=false) {
         if(lesson==null || game.session.busy)return
-        if(!taught.exists) progress.decision(skip)
-        taught.save(obj("handTaught" to true))
+        if(!handTaught) progress.decision(skip)
+        toldNow=true
+        taught.keep(obj("handTaught" to true))
         lesson=null
         if(!game.mayStart(target.mode)) {
             game.home()

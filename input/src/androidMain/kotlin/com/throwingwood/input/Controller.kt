@@ -20,8 +20,11 @@ class Controller {
     val holding get() = repeats.values.any { it.holding }
     /** The repeats of held directions that fell due, at uptime [seconds]. */
     fun tick(seconds:Double,accept:(Press)->Unit) { for (r in repeats.values) r.due(seconds).forEach(accept) }
-    /** Ends every repeat: the window lost focus and may never see the release. */
-    fun release() = repeats.values.forEach { it.clear() }
+    /** Lets go of every direction: the window lost focus and may never see the release. */
+    fun release() {
+        repeats.values.forEach { it.clear() }
+        axes.values.forEach { it.release() }
+    }
     fun key(event:KeyEvent,accept:(Press)->Unit):Boolean {
         // A hardware keyboard's arrows also arrive as SOURCE_DPAD: those stay the keyboard's.
         val pad = event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK) ||

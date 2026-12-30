@@ -190,6 +190,17 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
     private fun view(m:Member)=obj("id" to m.id,"role" to m.role,"me" to m.me,"connected" to (m.ws!=null),"joined" to m.joined,"since" to m.since,"card" to m.card).apply {if(m.any)put("any",true)}
     private fun memberFrame(m:Member)=stamped(obj("t" to "member","member" to view(m),"host" to host))
 
+    /** The pitch's word that too much was sent, naming nothing: it says so once. */
+    @Synchronized fun tooMuch(id:String) {members.getValue(id).ws!!.say(obj("t" to "error","code" to "rate"))}
+    /** Somebody else comes in to watch. */
+    @Synchronized fun visitor(id:String) {members[id]=Member(id,"observer",obj("name" to "Quiet Willow"),now);tell(memberFrame(members.getValue(id)))}
+    /** Their line is closed for good, with no word of why but the close itself. */
+    @Synchronized fun closeFor(id:String,reason:String) {members.getValue(id).ws!!.close(4001,reason)}
+    /** What waits for [id] as far as the last of [t], and no further. */
+    @Synchronized fun catchUpTo(id:String,t:String) {
+        val waiting=slow.getValue(id);val last=waiting.indexOfLast {JSONObject(it).str("t")==t}
+        repeat(last+1) {members[id]?.ws?.send(waiting.removeAt(0))}
+    }
     /** Who cannot get back in for now. */
     val shut=java.util.concurrent.CopyOnWriteArraySet<String>()
     /** Somebody's line drops, as long ago as [ago]; with [next] they stay away and the pitch has that host. */
@@ -260,7 +271,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
             "kick" -> {
                 val who=members.remove(f.str("member")) ?: return error("bad-member").let {}
                 tell(stamped(obj("t" to "left","id" to who.id,"host" to host,"kicked" to true)))
-                who.ws?.say(obj("t" to "error","code" to "replaced","message" to "replaced","why" to "kicked"));who.ws?.close(4000,null)
+                who.ws?.say(obj("t" to "error","code" to "replaced","message" to "replaced","why" to "kicked"));who.ws?.close(4001,"kicked")
             }
             "leave" -> {
                 members.remove(me.id);succeed()
@@ -287,7 +298,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
         val old=m.ws;m.ws=ws;m.since=now
         succeed()
         tell(memberFrame(m),ws)
-        if(old!=null && old!==ws) {old.say(obj("t" to "error","code" to "replaced","message" to "replaced"));old.close(4000,null)}
+        if(old!=null && old!==ws) {old.say(obj("t" to "error","code" to "replaced","message" to "replaced"));old.close(4001,"replaced")}
         val a=obj("t" to "joined","pitch" to code,"you" to id,"role" to m.role,"host" to host,"s" to s,"ts" to now,"members" to list(members.values.map(::view)),
             "limits" to obj("docBytes" to 65536,"resumeMax" to 64,"lanes" to 16),"v" to v,"by" to by,"match" to matchView(if(f.has("n"))f.optInt("n") else null,if(f.has("seq"))f.optInt("seq") else null),
             "rev" to 3,"key" to m.key)
@@ -397,6 +408,7 @@ class PlayedPitch(variant:String="kubb",game:String?=null,val code:String="abcde
             else -> null
         }
         refuseNext=null
+        if(why=="unsaid")return
         if(why=="rate-unsaid")return ws.say(obj("t" to "error","code" to "rate")).let {}
         if(why=="rate")return ws.say(obj("t" to "error","code" to "rate","re" to "act","id" to id)).let {}
         if(why!=null)return refuse(why)

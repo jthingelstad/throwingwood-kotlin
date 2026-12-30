@@ -280,7 +280,7 @@ class Game(val context: Application,scope:CoroutineScope):
         report(e)
     }
     override fun push(next:Page) {
-        if(page==Page.BOARD)session.stroke.cancel()
+        if(page==Page.BOARD) {session.stroke.cancel();attempt {session.sendThrow()}}
         if(next in collectionPages)refreshLists()
         error=""; pages.add(page); page=next }
     fun tab(next: Page) {
