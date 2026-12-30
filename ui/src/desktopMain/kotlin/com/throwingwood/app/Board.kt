@@ -144,7 +144,8 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             if(s.stroke.phase!=TimedThrow.Phase.THROW) arm=s.stroke.arm(time)
             g.attempt { s.togoStep(time) }
             if(s.wantsFrame) g.attempt { s.tick(dt) }
-            if(s.wantsFrame || !s.reduced) frame++
+            // a paused replay is one still picture
+            if(s.wantsFrame || !s.reduced && !(s.mode==Session.Mode.REPLAY && s.paused)) frame++
         }
     }
     LaunchedEffect(s.verdict,s.moving) {

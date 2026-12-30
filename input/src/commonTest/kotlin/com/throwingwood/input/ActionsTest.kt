@@ -47,6 +47,17 @@ class ActionsTest {
         assertNull(Control.PAGE_UP.at(Context.PITCH))
     }
 
+    /** The stick is let go while another window is in front, so its release is never seen. */
+    @Test fun aDirectionHeldWhenTheWindowLostFocusWorksAtOnceAfterIt() {
+        val axes=Axes(Repeater())
+        fun stick()=axes.axis(Control.LEFT_STICK,true,1f,Source.XBOX,1.0)
+        fun pull()=axes.axis(Control.TRIGGER,false,1f,Source.XBOX,1.0)
+        assertEquals(Direction.DOWN,stick()?.direction)
+        assertNotNull(pull())
+        axes.release()
+        assertEquals(Direction.DOWN,stick()?.direction)
+        assertNull(pull(),"a trigger still down is not a new press")
+    }
     @Test fun triggerIsOneTapUntilReleased() {
         val axes=Axes()
         fun pull(value:Float)=axes.axis(Control.TRIGGER,false,value,Source.XBOX,17.125)

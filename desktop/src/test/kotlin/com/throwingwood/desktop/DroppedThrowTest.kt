@@ -10,7 +10,7 @@ import kotlin.test.*
 
 /** A throw and a line that drops, on a pitch that plays the match: the throw counts once, and both boards end alike. */
 class DroppedThrowTest {
-    private suspend fun PlayedPitch.pair():List<Game> {
+    private suspend fun PlayedPitch.pair(togo:Boolean=false):List<Game> {
         val games=listOf(player("a","Lucky Larch"),player("b","Kind Kapok"))
         for((i,g) in games.withIndex()) {
             g.openInvitation(code)
@@ -20,8 +20,9 @@ class DroppedThrowTest {
             g.pitch!!.edit("joinTeam",obj("id" to g.pitch!!.you,"side" to side))
             until("side $side") {g.pitch!!.you in doc.child("teams").strings(side) && games.all {it.pitch?.canWrite!=false}}
         }
-        games[0].pitch!!.edit("setOptions",obj("options" to obj("togo" to "off")))
-        until("no throw to go") {games[0].pitch!!.canWrite && doc.child("settings").str("togo")=="off"}
+        val first=if(togo)"on" else "off"
+        games[0].pitch!!.edit("setOptions",obj("options" to obj("togo" to first)))
+        until("throw to go $first") {games[0].pitch!!.canWrite && doc.child("settings").str("togo")==first}
         games[0].pitch!!.start(stamp())
         until("start") {games.all {it.page==Page.BOARD && it.pitch!!.canWrite}}
         return games
@@ -40,9 +41,9 @@ class DroppedThrowTest {
         until("throw $n") {seq==n && games.all {it.pitch!!.seq==n && !it.session.busy && it.pitch!!.canWrite}}
         assertEquals(setOf(hash),games.map {it.session.engine.call("hash").str("hash")}.toSet())
     }
-    private fun with(test:suspend PlayedPitch.()->Unit) {
+    private fun with(togo:Boolean=false,test:suspend PlayedPitch.()->Unit) {
         val p=PlayedPitch()
-        try {runBlocking(Dispatchers.Main) {p.pair();p.test()}} finally {runBlocking(Dispatchers.Main) {p.close()}}
+        try {runBlocking(Dispatchers.Main) {p.pair(togo);p.test()}} finally {runBlocking(Dispatchers.Main) {p.close()}}
     }
     private fun PlayedPitch.ids()=frames("act").map {it.str("id")}
 
@@ -93,5 +94,71 @@ class DroppedThrowTest {
         away(other.pitch!!.you)
         g.throwNow(10.0);landed(1)
         ready().throwNow(20.0);landed(2)
+    }
+    @Test fun aThrowCountsWhenAMenuIsOpenedAtOnce()=with {goneAtOnce {it.push(Page.FEEDBACK)}}
+    /** The pitch says once that too much was sent. What it drops after that word it drops in silence. */
+    @Test fun aThrowDroppedAfterTheWordAboutTheRateGoesAgain()=with {
+        val g=ready()
+        tooMuch(g.pitch!!.you);refuseNext="unsaid"
+        g.throwNow(10.0);landed(1)
+        assertEquals(1,ids().toSet().size)
+        ready().throwNow(20.0);landed(2)
+    }
+    /** Refused for its rate, and the player goes before it was to go again. */
+    private suspend fun PlayedPitch.goneAfter(refusal:String,go:(Game)->Unit) {
+        val g=ready();val other=games.single {it!==g}
+        refuseNext=refusal
+        g.throwNow(10.0)
+        until("refused") {ids().size==1 && refuseNext==null}
+        delay(100)
+        go(g)
+        until("the throw counts") {seq==1 && other.pitch!!.seq==1}
+        assertEquals(1,ids().toSet().size)
+    }
+    @Test fun aThrowRefusedForItsRateCountsThoughThePlayerLeaves()=with {goneAfter("rate") {it.home()}}
+    @Test fun aThrowDroppedForItsRateCountsThoughThePlayerLeaves()=with {goneAfter("rate-unsaid") {it.home()}}
+    /** Somebody comes to watch in the middle of a swing. */
+    @Test fun aWatcherComingInLeavesTheSwingAlone()=with {
+        val g=ready()
+        g.pressed(10.0)
+        assertNotEquals(TimedThrow.Phase.THROW,g.session.stroke.phase)
+        visitor("watcher")
+        until("seen") {g.pitch!!.members.length()==3}
+        assertNotEquals(TimedThrow.Phase.THROW,g.session.stroke.phase,"the swing goes on")
+    }
+    /** Here on another device, or taken off the pitch, with only the close to say so: it does not come back by itself. */
+    @Test fun aReplacedPlayerDoesNotJoinAgain()=with {
+        val g=ready()
+        val before=joins
+        closeFor(g.pitch!!.you,"kicked")
+        until("ended") {g.pitch?.connected!=true}
+        delay(1500)
+        assertEquals(before,joins)
+    }
+    /** Back from a replay with no line: the board held the replay, so the whole match is asked for. */
+    @Test fun theMatchComesBackAfterAReplayWithNoLine()=with {
+        val g=ready();val snap=g.session.engine.call("snapshotWithHash").str("snap")
+        g.throwNow(10.0);landed(1)
+        val id=g.pitch!!.you
+        shut+=id;away(id)
+        until("no line") {!g.pitch!!.connected}
+        g.session.engine.call("restore",obj("snap" to snap))
+        shut-=id
+        g.pitch!!.showAgain()
+        until("back") {g.pitch!!.connected && g.session.engine.call("hash").str("hash")==hash}
+        ready().throwNow(20.0);landed(2)
+    }
+    /** Both miss the throw to go: the next round waits for its own count, not the GO that is past. */
+    @Test fun theNextRoundDoesNotStartOnTheLastOnesClock()=with(togo=true) {
+        val g=games[0];val id=g.pitch!!.you
+        until("counting") {games.all {it.pitch!!.togo?.left!=null}}
+        lag(id)
+        skip(60_000)
+        until("round 2") {need().optInt("round")==2 && games[1].pitch!!.togo?.left!=null}
+        catchUpTo(id,"act")
+        until("the round is over here") {g.session.engine.call("need").optInt("round")==2}
+        assertNull(g.pitch!!.togo?.left)
+        catchUp()
+        until("its own count") {g.pitch!!.togo?.let {it.round==2 && it.left!=null}==true}
     }
 }

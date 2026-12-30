@@ -32,7 +32,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
     override val checkpoints=Checkpoints(dir)
     private val settings=Checkpoints(dir,"preferences")
     private val saver=Saver(scope,::report) { write() }
-    private val config=Preferences.of(if(settings.exists) settings.read() else obj())
+    private val config=Preferences.of(runCatching {settings.read()}.getOrNull() ?: obj())
     private var guest by mutableStateOf(config.guest.ifBlank(::randomName))
     fun shuffleName() { guest=randomName();persist() }
     /** The card's name once there is one, as on the phones: others on a pitch see this. */
@@ -185,7 +185,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         settings.save(config.copy(backyard=backyard,guest=guest,sound=sound,reduced=reduced,lag=correction,guestLanguage=language.guest,pitchOptions=pitchOptions,pace=session.pace).json())
     }
     override fun push(next:Page) {
-        if(page==Page.BOARD)session.stroke.cancel()
+        if(page==Page.BOARD) {session.stroke.cancel();attempt {session.sendThrow()}}
         if(next==Page.ACCOUNT && signed)loadRewards()
         if(next in collectionPages) {
             refreshLists()

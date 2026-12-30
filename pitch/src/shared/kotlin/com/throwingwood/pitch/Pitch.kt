@@ -68,6 +68,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** Another device's action, applied here: the engine's result and the action. */
     var onMove: (JSONObject, JSONObject) -> Unit = { _,_ -> }
     var controlChanged: ()->Unit = {}
+    /** Somebody came, went or lost their line, and who may act here is as it was. */
+    var rosterChanged: ()->Unit = {}
     /** The pitch did not take this player's resignation: the match goes on. */
     var resignRefused: ()->Unit = {}
     /** An emote another member sent: its id, the place (`spectator` for a watcher's, else
@@ -180,6 +182,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     /** Actions received and not yet shown: what a watcher is behind by. */
     val backlog get()=inbound.count { it.first.str("t")=="act" }
     private var controlsSomething=false
+    /** Who this device may act for, as [controls] last found it: somebody coming or going seldom changes it. */
+    private var holds=""
     /**
      * A watcher (the web's Game.watcher()): in a match with no side of its own and no seat it
      * plays. Only a watcher is hurried ([behind]).
@@ -311,6 +315,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                                 if(f.str("m")!=member && aimIn.push(f.str("m"),f.child("d"),ts,at.toDouble()))onAim()
                                 return@runCatching
                             }
+                            // known at once, though the word itself waits behind the throw being shown:
+                            // the player may leave before it is over
+                            if(f.str("t")=="error" && f.str("code")=="rate" && f.str("re").let {it.isEmpty() || it=="act"})rateUntil=at+RATE_WAIT
                             val swings=!race && f.str("t")=="act" && f.child("a").str("type")=="throw"
                             inbound.addLast(Triple(f,at,at+if(swings)aimIn.holdFor(ts,at.toDouble()).toLong() else 0))
                             require(inbound.size<512)
@@ -320,12 +327,23 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 }
                 override fun onFailure(webSocket: WebSocket,t: Throwable,response: Response?)=dropped(epoch)
                 /** The pitch closes the line (a deploy): answered, or [onClosed] never comes. */
-                override fun onClosing(webSocket: WebSocket,code: Int,reason: String) { webSocket.close(1000,null) }
+                override fun onClosing(webSocket: WebSocket,code: Int,reason: String) {
+                    webSocket.close(1000,null)
+                    // this player is here on another device, or was taken off the pitch: joining again
+                    // would take the place back, and the two would go on taking it from each other
+                    if(code==REPLACED)scope.launch {
+                        if(epoch!=generation || left)return@launch
+                        val why=if(reason=="kicked")reason else ""
+                        stop("replaced",why,refusal("replaced",why))
+                    }
+                }
                 override fun onClosed(webSocket: WebSocket,code: Int,reason: String)=dropped(epoch)
             })
         }
     }
     private var joinAgain: () -> Unit = {}
+    /** Until when the pitch may still drop what is sent: it has just said that too much was. */
+    private var rateUntil=Long.MIN_VALUE/2
     private fun resignation(a:JSONObject)=a.str("type")=="resign"
     private fun resync() {
         if (resyncing) return
@@ -391,11 +409,19 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  A watcher has nothing to keep, so theirs is given up, as is a place given up on purpose ([forGood]). */
     fun leave(forGood: Boolean=observer) {
         inbound.clear()
-        // made while the whole match was asked for: nothing sends them later
-        if(connected && resyncing)own.filter {!it.held}.forEach {send(it.frame)}
+        // made while the whole match was asked for, or refused for its rate: nothing sends them later
+        val wait=rateUntil-clock()
+        val late=if(connected && (resyncing || wait>0))own.filter {!it.held}.map {it.frame.toString()} else emptyList()
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
-        if(forGood)socket?.send("""{"t":"leave"}""")
-        socket?.close(1000,null)
+        socket?.let {line->
+            fun go() {
+                late.forEach(line::send)
+                if(forGood)line.send("""{"t":"leave"}""")
+                line.close(1000,null)
+            }
+            // the pitch would drop them now: the line stays that moment longer, whatever becomes of this screen
+            if(late.isNotEmpty() && wait>0)CoroutineScope(Dispatchers.Default).launch {delay(wait);go()} else go()
+        }
         socket=null; connected=false
         Crumbs.add("net","closed")
     }
@@ -733,6 +759,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         engine.call("setControl",control)
         controlsSomething=(control.optJSONArray("sides")?.length() ?: 0)>0
         shown=!observer && runCatching { permission() }.getOrDefault(false)
+        holds="${control.optJSONArray("sides")} $shown"
         away=runCatching { awayNow(need) }.getOrNull()
         turn=runCatching { turnNow(need) }.getOrNull()
         // Each racer has a pitch of their own and throws from A's end of it, on lane B too
@@ -750,7 +777,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         return obj("engine" to engine,"start" to start.str("snap"),"h0" to start.opt("h0"),"log" to JSONArray(played),"names" to "check")
     }
     /** After a replay the board holds another state than the match: made again from the pitch's. */
-    fun showAgain() {if(n>0 && connected)resync() else if(n>0)connect()}
+    fun showAgain() {
+        if(n==0)return
+        if(connected)return resync()
+        held=false // the join asks for the whole match, not for what came after this board
+        connect()
+    }
     /** The next action of the match as the pitch numbered it. False when the whole match is asked for instead. */
     private fun take(f:JSONObject):Boolean {
         if(f.optInt("n")!=n)return again()
@@ -781,11 +813,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun passed(f:JSONObject,at:Int) {
         seq=at
         keep(f)
-        // its count is over, or the next round's comes with a `togo` of its own
-        if(matchEngine?.call("need")?.str("kind")!="togo") {
-            head.remove("togo")
-            own.removeAll {it.unplayed}
-        }
+        // its count is over, and the next round's comes with a `togo` of its own: the last one's GO
+        // is long past, and a baton swung to it misses
+        val need=matchEngine?.call("need")
+        val round=need?.takeIf {it.str("kind")=="togo"}?.optInt("round")
+        if(head.optJSONObject("togo")?.optInt("round")!=round)head.remove("togo")
+        own.removeAll {it.unplayed && it.action.optInt("round")!=round}
     }
     /** This player's own action has its place: the board already shows it, unless the two do not agree. */
     private fun confirm(mine:Own,at:Int,f:JSONObject):Boolean {
@@ -979,7 +1012,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 val id=if(type=="left") f.str("id") else m.str("id")
                 host=f.str("host",host)
                 members=JSONArray(members.objects().filter { it.str("id")!=id }+listOfNotNull(m.takeIf { type=="member" }))
-                if (n>0) {controls();controlChanged()}
+                if (n>0) {
+                    // a watcher who comes in is no reason to take the swing out of a player's hand
+                    val before=holds
+                    controls()
+                    if(holds==before)rosterChanged() else controlChanged()
+                }
                 // the host handed on while a PLAY AGAIN waits: the new host answers it
                 if (n==0) checkAgain()
                 if (type=="left") pruneLater()
@@ -1028,19 +1066,23 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                     if(f.str("code")!="rate")return refuse(mine,f)
                     // past the pitch's budget: the same again in a moment
                     val epoch=generation
-                    scope.launch {delay(1000);if(epoch==generation && !left && mine in own)socket?.send(mine.frame.toString())}
+                    rateUntil=clock()+RATE_WAIT
+                    scope.launch {delay(RATE_WAIT);if(epoch==generation && !left && mine in own)socket?.send(mine.frame.toString())}
                     return
                 }
-                if(connected && f.str("code")=="rate" && f.str("re").isEmpty() && (resyncing || own.any {!it.held})) {
+                if(connected && f.str("code")=="rate" && f.str("re").isEmpty()) {
                     // past the budget for messages the pitch drops them and does not say which: all of
-                    // them again in a moment (one it had all the same is only answered again)
+                    // them again in a moment (one it had all the same is only answered again). It says so
+                    // once, so a throw made after this word may be dropped with nothing more said
                     val epoch=generation
+                    rateUntil=clock()+RATE_WAIT
+                    val waits=resyncing || own.any {!it.held}
                     scope.launch {
-                        delay(1000)
+                        delay(RATE_WAIT)
                         if(epoch!=generation || left)return@launch
                         if(resyncing)send(obj("t" to "resync")) else own.filter {!it.held}.forEach {send(it.frame)}
                     }
-                    return
+                    if(waits)return
                 }
                 if(f.str("re")=="emote") {
                     if(f.str("code") in listOf("no-card","not-owned") && System.currentTimeMillis()>=nextCard)refreshCard()
@@ -1167,5 +1209,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         val TOGO=setOf("togo","togoMiss")
         /** A card this near its end is asked for again. */
         private const val CARD_SPARE=5*60_000L
+        /** What the pitch closes with when this player is here on another device, or was taken off it. */
+        private const val REPLACED=4001
+        /** After the pitch's word that too much was sent, before it goes again. */
+        private const val RATE_WAIT=1000L
     }
 }

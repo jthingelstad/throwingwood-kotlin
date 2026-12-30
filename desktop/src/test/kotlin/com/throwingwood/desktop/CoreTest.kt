@@ -135,6 +135,25 @@ class CoreTest {
         assertEquals(0.0,Preferences.of(obj("lag" to -1)).lag)
     }
 
+    /** A full or broken disk loses a choice, never the game. */
+    @Test fun aChoiceThatCannotBeSavedIsOnlyForgotten() {
+        val dir=Files.createTempDirectory("no-room").toFile()
+        try {
+            val broken=dir.resolve("a-file").apply {writeText("not a folder")}
+            assertFalse(Checkpoints(broken,"preferences").keep(obj("a" to 1)))
+            val modes=PublicModes(broken)
+            assertTrue(modes.update(obj("engine" to "4.1","public" to JSONArray(),"beta" to JSONArray(),"disabled" to JSONArray(listOf("power")))))
+            assertTrue(modes.disabled(KubbMode.POWER),"what was heard still holds")
+            var counted=0
+            HandProgress(broken) {counted++}.played()
+            // a choices file that is damaged opens as a new one
+            val kept=Checkpoints(dir,"preferences")
+            kept.save(obj("guest" to "Ada"))
+            dir.walk().filter {it.isFile && it.name.startsWith("preferences")}.forEach {it.writeText("{\"guest")}
+            Game(dir,null,false).use {assertNotEquals("",it.name)}
+        } finally {dir.deleteRecursively()}
+    }
+
     @Test fun theQueueKeepsTheNewestForTwoWeeks() {
         val dir=Files.createTempDirectory("queue").toFile()
         try {

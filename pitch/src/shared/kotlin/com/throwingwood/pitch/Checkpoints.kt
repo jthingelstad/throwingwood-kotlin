@@ -8,5 +8,7 @@ class Checkpoints(root: File, name: String = "backyard") {
     val exists get() = file.isFile
     fun read() = JSONObject(readAtomic(file).decodeToString())
     fun save(game: JSONObject) = writeAtomic(file, game.toString().encodeToByteArray())
+    /** A choice, not a game: with no room for it on the disk play goes on, and it is only forgotten later. */
+    fun keep(choice: JSONObject) = runCatching { save(choice) }.isSuccess
     fun clear() = deleteAtomic(file)
 }
