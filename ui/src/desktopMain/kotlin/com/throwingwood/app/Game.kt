@@ -215,7 +215,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         }
     }
     /** Signed in: the page it was done on goes, and what waited for it still waits. */
-    internal fun signInDone() {if(page==Page.ACCOUNT && stack.isNotEmpty())page=stack.removeLast()}
+    internal fun signInDone() {if(page==Page.ACCOUNT && stack.isNotEmpty()) {page=stack.removeLast();toLobby()}}
     fun back() {
         if(authenticating)return
         if(confirmed==null && error.isEmpty()) {
@@ -232,7 +232,7 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
             page==Page.BOARD && closeCard!=null -> closeCard?.invoke()
             page==Page.BOARD -> {session.stroke.cancel();push(Page.MENU)}
             page==Page.END || page==Page.LOBBY -> home()
-            else -> { page=stack.removeLastOrNull() ?: Page.PLAY;cameBack();ends() }
+            else -> { page=stack.removeLastOrNull() ?: Page.PLAY;if(!toLobby()) {cameBack();ends()} }
         }
     }
     /** The gift card, over the home only, never a match. */
@@ -279,10 +279,11 @@ class Game(root:File,site:Endpoints?=null,localAccounts:Boolean=false,val steam:
         page=Page.END
     }
     fun replayLocal(t:JSONObject) {
+        val recorded=engines.engineFor(t.str("engine"))
         val back=page==Page.END && session.mode==Session.Mode.BACKYARD
         home()
         replayReturn=back
-        useEngine(engines.engineFor(t.str("engine")))
+        useEngine(recorded)
         session.open(Session.Mode.REPLAY,t)
         page=Page.BOARD
     }

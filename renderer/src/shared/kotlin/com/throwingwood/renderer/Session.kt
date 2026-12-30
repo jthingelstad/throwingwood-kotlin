@@ -322,8 +322,11 @@ class Session(engine: Engine) {
     var cursor: JSONObject? = null
     var track = JSONObject()
         private set
-    /** The computer's level, from a new solo match's options (its snapshot does not keep it). */
+    /** The computer's level, from the solo match's options. */
     var computer: String? = null
+        private set
+    /** The bots of the solo match on the board, by side, from its own options: null when they do not say. */
+    var bots:Map<String,List<String>>? = null
         private set
     /** Each action the engine applies, by its type: an error report's breadcrumb. */
     var acted: (String) -> Unit = {}
@@ -448,7 +451,7 @@ class Session(engine: Engine) {
         beforeLast=null
         applied=0; banterAt=-1; opened++
         stand=0.0; stoodAt=-1; stoodFor=null
-        computer=args.str("computer").ifEmpty { null }
+        computer=args.str("computer").ifEmpty { null };bots=null
         when (mode) {
             Mode.REPLAY -> {track=args;replayed=engine.call("replayLoad",args).child("replay")}
             Mode.ONLINE -> Unit
@@ -467,6 +470,7 @@ class Session(engine: Engine) {
                         "h0" to start.str("hash"),"log" to JSONArray())
                     checkpoint(null,start)
                 }
+                readBots()
             }
             Mode.PRACTICE -> {
                 engine.call("new",args.put("mode","practice").apply {
@@ -488,6 +492,15 @@ class Session(engine: Engine) {
             engine.look("A".takeUnless { mode==Mode.PRACTICE },"tv".takeUnless { reduced })
         }
         refresh()
+    }
+    /** The bots from the start the match keeps, so one carried on knows its own too. */
+    private fun readBots() {
+        val o=runCatching {JSONObject(track.str("start")).child("opts")}.getOrNull() ?: return
+        // a level the engine leaves out is its own usual one, Club
+        computer=computer ?: o.str("computer").ifEmpty {"club".takeIf {(o.optJSONArray("cpu")?.length() ?: 0)>0}}
+        fun side(k:String)=o.child("teams").child(k).items("players").mapNotNull {it.str("level").ifEmpty {null}}
+        val b=side("B").ifEmpty {listOfNotNull(computer)}
+        if(b.isNotEmpty())bots=mapOf("A" to side("A"),"B" to b)
     }
     private var room:JSONObject?=null
     /** The window, dp, and what its edges keep clear: an end's camera and the raise's are fitted to the

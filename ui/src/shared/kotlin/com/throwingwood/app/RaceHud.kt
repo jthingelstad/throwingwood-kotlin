@@ -535,7 +535,7 @@ private val huge=Fit(72f,30f,38f,24f,24f,21f,60.dp,26f,10.dp,DpSize(19.dp,34.dp)
                 val inn=l.isIn
                 val shape=RoundedCornerShape(4.dp)
                 val away=inn && g.session.laneAway(id)
-                Column((if(room==null)Modifier.weight(1f) else Modifier.width(if(low && W<=700.dp)22.dp else room))
+                Column((if(room==null)Modifier.weight(1f) else Modifier.weight(1f,false).width(if(low && W<=700.dp)22.dp else room))
                     .then(if(watch && id==me)Modifier.drawBehind {
                         val o=3.dp.toPx();drawRoundRect(SP_ME,Offset(-o,-o),Size(size.width+2*o,size.height+2*o),CornerRadius(7.dp.toPx()))
                     } else Modifier)

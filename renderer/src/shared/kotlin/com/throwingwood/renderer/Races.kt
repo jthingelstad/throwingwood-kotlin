@@ -41,9 +41,9 @@ object Races {
     fun down(lane:JSONObject)=(5-lane.optInt("left",5)).coerceIn(0,5)
     /** [me]: the lane this device races in, or null for a watcher, for whom the last lane of a full race is the gold one. */
     fun colour(v:JSONObject,id:String,me:String?)=if(id==me)0xffd23f else RIVALS.getOrElse(max(0,v.laneIds().filter {it!=me}.indexOf(id))) {0xffd23f}
-    /** Two people with one name in Kubb 99, told apart in the order of their lanes in the view itself. */
+    /** Two people with one name in Kubb 99 or King Race's crowd, told apart in the order of their lanes in the view itself. */
     fun tellApart(v:JSONObject):JSONObject {
-        if(!v.isMany)return v
+        if(!v.isMany && v.laneIds().size<3)return v
         val people=v.laneIds().map(v::lane).filter {!it.optBoolean("cpu") && it.str("name").isNotEmpty()}
         apart(people.map {it.str("name")}).forEachIndexed {i,name->people[i].put("name",name)}
         return v

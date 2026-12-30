@@ -285,6 +285,19 @@ class ResignTest {
         reader.back()
         assertEquals(Page.END,reader.page)
     }
+    /** The pitch goes back to its lobby behind a player's open Settings: closing them shows the lobby, not the old end. */
+    @Test fun aLobbyOpenedBehindTheMenuIsShownAfterIt()=match {
+        until("ready") {games.any {it.session.ready}}
+        val (host,reader)=games
+        host.resign()
+        until("over") {games.all {it.page==Page.END && it.pitch!!.canWrite}}
+        reader.push(Page.SETTINGS)
+        host.pitch!!.edit("backToLobby",obj("n" to host.pitch!!.n,"win" to host.session.winner))
+        until("lobby") {host.page==Page.LOBBY && reader.pitch!!.n==0 && reader.pitch!!.canWrite}
+        assertEquals(Page.SETTINGS,reader.page)
+        reader.back()
+        assertEquals(Page.LOBBY,reader.page)
+    }
     /** Closing the window in a match asks once. */
     @Test fun closingInAMatchAsks()=match {
         val g=games.first()

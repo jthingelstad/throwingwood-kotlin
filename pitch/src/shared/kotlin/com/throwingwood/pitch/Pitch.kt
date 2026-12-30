@@ -409,9 +409,12 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
      *  A watcher has nothing to keep, so theirs is given up, as is a place given up on purpose ([forGood]). */
     fun leave(forGood: Boolean=observer) {
         inbound.clear()
-        // made while the whole match was asked for, or refused for its rate: nothing sends them later
-        val wait=rateUntil-clock()
-        val late=if(connected && (resyncing || wait>0))own.filter {!it.held}.map {it.frame.toString()} else emptyList()
+        // Not answered yet: the pitch may have dropped them for their rate, and its word of that may still be
+        // on its way or behind a menu. They go once more in a moment (what it has is only answered again), and
+        // the line stays that long, whatever becomes of this screen.
+        val late=if(connected)own.filter {!it.held}.map {it.frame.toString()} else emptyList()
+        // made while the whole match was asked for, they have not gone at all
+        if(resyncing && rateUntil<=clock())late.forEach {socket?.send(it)}
         left=true; generation++; wsJob?.cancel(); renewal?.cancel()
         socket?.let {line->
             fun go() {
@@ -419,8 +422,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
                 if(forGood)line.send("""{"t":"leave"}""")
                 line.close(1000,null)
             }
-            // the pitch would drop them now: the line stays that moment longer, whatever becomes of this screen
-            if(late.isNotEmpty() && wait>0)CoroutineScope(Dispatchers.Default).launch {delay(wait);go()} else go()
+            if(late.isNotEmpty())CoroutineScope(Dispatchers.Default).launch {delay(RATE_WAIT);go()} else go()
         }
         socket=null; connected=false
         Crumbs.add("net","closed")
@@ -453,7 +455,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         finally { waiting=false }
     }
     private fun send(message: JSONObject) {
-        if (socket?.send(message.toString())!=true) connect()
+        if (socket?.send(message.toString())!=true && !stopped) connect()
     }
     private fun write(message: JSONObject) {
         check(canWrite)
@@ -683,6 +685,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         // state asked for meanwhile. Otherwise the engine has an action the pitch will never get: the next
         // join takes the whole match
         val waits=if(resyncing)own.none {!it.held} else !connected && held && own.isEmpty()
+        if(stopped)return // in use elsewhere, or taken off: only the player joins again
         if(!canWrite && !waits) { held=false; return connect() }
         post(Own(frame(action).put("seq",seq+1),seq+1,hash,together))
         if(together)controls()
@@ -780,7 +783,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     }
     /** After a replay the board holds another state than the match: made again from the pitch's. */
     fun showAgain() {
-        if(n==0)return
+        if(n==0 || stopped)return
         if(connected)return resync()
         held=false // the join asks for the whole match, not for what came after this board
         connect()
@@ -894,6 +897,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
         aimIn.clear(); aimOut.reset()
         controls()
         replayOwn(engine)
+        // whose turn it is waits for this member's own unanswered action, which may just have gone
+        controls()
         installed()
     }
     /** This member's unanswered actions, on the match just installed: those still to come are played on the board
@@ -982,7 +987,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             } else if(held && !m.optBoolean("full",true) && m.optInt("n")==n) {
                 // a resume (PROTOCOL.md 7): the actions missed, then every one of this member's not yet answered again
                 head=m
+                val togo=m.optJSONObject("togo")
                 if(m.items("acts").all(::take)) {
+                    // the count is as of now, and the actions on the way to it each let it go
+                    val need=matchEngine?.call("need")
+                    if(togo!=null && need?.str("kind")=="togo" && need.optInt("round")==togo.optInt("round"))head.put("togo",togo)
                     own.forEach {send(it.frame)}
                     controls(); controlChanged()
                 }

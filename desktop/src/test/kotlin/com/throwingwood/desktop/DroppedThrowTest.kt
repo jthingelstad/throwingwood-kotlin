@@ -177,4 +177,72 @@ class DroppedThrowTest {
         catchUp()
         until("its own count") {g.pitch!!.togo?.let {it.round==2 && it.left!=null}==true}
     }
+    /** The whole match comes with the throw already in it, before the word that it was taken: play goes on. */
+    @Test fun playGoesOnWhenTheWholeMatchHoldsTheThrowAlready()=with {
+        val g=ready();val id=g.pitch!!.you
+        lag(id)
+        g.throwNow(10.0)
+        until("the pitch has it") {seq==1}
+        g.pitch!!.showAgain()
+        until("asked for the match") {frames("resync").isNotEmpty()}
+        delay(50)
+        catchUp()
+        landed(1)
+        ready().throwNow(20.0);landed(2)
+        assertEquals(2,ids().size)
+    }
+    /** Refused for its rate behind an open menu, where nothing moves; the player goes home from there much later. */
+    private fun goneFromTheMenu(refusal:String)=with {
+        val g=ready();val other=games.single {it!==g}
+        refuseNext=refusal
+        g.throwNow(10.0)
+        until("refused") {ids().size==1 && refuseNext==null}
+        g.push(Page.MENU)
+        delay(1500)
+        g.home()
+        until("the throw counts") {seq==1 && other.pitch!!.seq==1}
+        assertEquals(1,ids().toSet().size)
+    }
+    @Test fun aThrowRefusedBehindTheMenuCountsThoughThePlayerLeaves()=goneFromTheMenu("rate")
+    @Test fun aThrowDroppedBehindTheMenuCountsThoughThePlayerLeaves()=goneFromTheMenu("rate-unsaid")
+    /** Dropped for its rate, and the player goes before the pitch's word about it is heard. */
+    @Test fun aThrowDroppedCountsThoughThePlayerLeavesBeforeTheWord()=with {
+        val g=ready();val other=games.single {it!==g}
+        lag(g.pitch!!.you)
+        refuseNext="rate-unsaid"
+        g.throwNow(10.0)
+        until("dropped") {ids().size==1 && refuseNext==null}
+        g.home()
+        until("the throw counts") {seq==1 && other.pitch!!.seq==1}
+        assertEquals(1,ids().toSet().size)
+    }
+    /** The same with a throw still being worked out as the word comes: it does not bring the player back either. */
+    @Test fun aReplacedPlayerDoesNotJoinAgainForAThrow()=with {
+        val g=ready()
+        val before=joins
+        g.session.slice=obj("steps" to 1)
+        g.throwNow(10.0)
+        assertTrue(g.session.pending,"the throw is still being worked out")
+        closeFor(g.pitch!!.you,"replaced")
+        until("ended") {g.pitch!!.stopped}
+        g.session.slice=obj("budgetMs" to 4)
+        until("the throw is worked out") {!g.session.pending}
+        g.pitch!!.showAgain()
+        delay(1500)
+        assertEquals(before,joins)
+        assertTrue(g.pitch!!.stopped)
+    }
+    /** The line drops through a round both miss: whoever is back swings to the next one's count. */
+    @Test fun theNextRoundHasItsCountForWhoeverIsBack()=with(togo=true) {
+        val g=games[0];val id=g.pitch!!.you
+        until("counting") {games.all {it.pitch!!.togo?.left!=null}}
+        lag(id)
+        skip(60_000)
+        until("round 2") {need().optInt("round")==2 && games[1].pitch!!.togo?.left!=null}
+        val before=joins
+        // away so long that nobody waits for them: the count runs on, and is told only as they join
+        away(id,ago=60_000);catchUp()
+        until("back") {joins>before && g.pitch!!.connected && g.session.engine.call("need").optInt("round")==2}
+        until("its count") {g.pitch!!.togo?.let {it.round==2 && it.left!=null}==true}
+    }
 }

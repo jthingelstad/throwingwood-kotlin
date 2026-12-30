@@ -155,7 +155,7 @@ private fun replayTurn(s:Session,thrower:String,a:String,b:String,tx:Phrases):Pa
     val setup=n.child("setup")
     val practice=s.mode==Session.Mode.PRACTICE
     val solo=s.mode==Session.Mode.BACKYARD
-    val opponent=s.computer ?: g.backyard.b.first()
+    val opponent=s.computer ?: g.matchBots("B").first()
     val names=n.child("teams")
     val red=mustFallFirst(n)
     val phase=s.stroke.phase
