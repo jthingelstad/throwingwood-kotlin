@@ -69,6 +69,45 @@ class ConformanceTest {
         assertTrue(failures.joinToString("\n"),failures.isEmpty())
     }
 
+    /** Joined and dropped at once, again and again: each wait is longer than the last. One that held for as
+     *  long as the longest wait starts them anew. */
+    @Test fun aConnectionThatNeverHoldsIsTriedMoreSlowly() {
+        val name=names.first {!relayed(it)}
+        val steps=JSONObject(javaClass.getResource("/conformance/$name.json")!!.readText()).getJSONArray("frames")
+        val joined=(0 until steps.length()).mapNotNull {steps.getJSONObject(it).optJSONObject("frame")}.first {it.optString("t")=="joined"}.toString()
+        val scheduler=TestCoroutineScheduler()
+        val job=Job()
+        val api=Transport(Endpoints.debug,Memory(),"3.2.0")
+        val pitch=Pitch(api,Stand(emptyList()),CoroutineScope(StandardTestDispatcher(scheduler)+job),"abcdefghjk",false,"Brave Birch","standard","",false)
+        pitch.clock={scheduler.currentTime}
+        val sockets=mutableListOf<Pair<Socket,WebSocketListener>>()
+        pitch.open={_,listener->
+            val socket=Socket(mutableListOf())
+            sockets+=socket to listener
+            listener.onOpen(socket,Response.Builder().request(socket.request()).protocol(Protocol.HTTP_1_1).code(101).message("").build())
+            listener.onMessage(socket,joined)
+            socket
+        }
+        pitch.connect()
+        scheduler.runCurrent()
+        fun back(): Long {
+            val (socket,listener)=sockets.last()
+            val from=scheduler.currentTime
+            val count=sockets.size
+            assertTrue(pitch.connected)
+            listener.onFailure(socket,IOException("dropped"),null)
+            while(sockets.size==count && scheduler.currentTime-from<20_000) {scheduler.advanceTimeBy(50);scheduler.runCurrent()}
+            return scheduler.currentTime-from
+        }
+        val waits=List(5) {back()}
+        assertTrue("$waits",waits.last()>5000)
+        scheduler.advanceTimeBy(Tunes.RETRY_MAX_MS)
+        scheduler.runCurrent()
+        assertTrue(back()<1000)
+        pitch.leave()
+        job.cancel()
+    }
+
     private class Memory: Credentials {
         val map=mutableMapOf<String,String>()
         override fun read(key: String)=map[key]

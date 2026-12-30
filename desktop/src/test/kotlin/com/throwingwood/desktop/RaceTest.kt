@@ -82,10 +82,10 @@ class RaceTest {
         assertEquals("Lucky Larch II",v.lane("B").str("name"))
         assertEquals("L2",Races.tag(v.lane("B"),"B"))
         assertEquals("Club Bot 2",v.lane("C").str("name"))
-        // King Race's crowd too, but not its two players
+        // King Race's two and its crowd too
         fun larch()=lane("cpu" to false,"name" to "Lucky Larch")
         val two=Races.tellApart(king(larch(),larch()))
-        assertEquals("Lucky Larch",two.lane("B").str("name"))
+        assertEquals("Lucky Larch II",two.lane("B").str("name"))
         val crowd=king(larch(),larch());crowd.child("lanes").put("C",larch())
         assertEquals("Lucky Larch III",Races.tellApart(crowd).lane("C").str("name"))
     }
