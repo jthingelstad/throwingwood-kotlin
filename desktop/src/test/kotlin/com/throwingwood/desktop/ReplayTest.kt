@@ -1,10 +1,16 @@
 package com.throwingwood.desktop
 
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.unit.Density
 import com.throwingwood.app.*
 import com.throwingwood.engine.*
 import com.throwingwood.renderer.Session
 import com.throwingwood.renderer.TimedThrow
 import java.nio.file.Files
+import javax.swing.SwingUtilities
 import kotlinx.coroutines.*
 import kotlin.test.*
 
@@ -19,6 +25,52 @@ class ReplayTest {
         while(s.kind=="togo" && s.ready && s.stroke.phase==TimedThrow.Phase.THROW && n++<400) {now+=.05;s.togoStep(now);s.tick(.05)}
         assertNotEquals(TimedThrow.Phase.THROW,s.stroke.phase,"the count ends in a swing: ${s.kind} ready ${s.ready} shown ${s.togoShown} ${s.need}")
         s.tap(now+.7);s.tap(now+1.1);s.tap(now+1.2)
+    }
+
+    /** A paused replay is one still picture, but every turn and zoom of the camera shows at once. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test fun aPausedReplayIsDrawnAgainForEachMoveOfTheCamera()=SwingUtilities.invokeAndWait {
+        val dir=Files.createTempDirectory("tw-replay").toFile()
+        try {
+            Game(dir,null,false).use {g->
+                val s=g.session
+                s.open(Session.Mode.BACKYARD,g.backyard.options("Rowan").put("seed",41),"easy")
+                g.page=Page.BOARD
+                var n=0
+                while(!(s.ready && s.kind=="togo") && n++<400)s.tick(.05)
+                togo(s,100.0)
+                rest(s)
+                s.act(obj("type" to "resign","side" to "A"))
+                s.open(Session.Mode.REPLAY,s.track)
+                s.replayPause()
+                val scene=ImageComposeScene(1100,760,Density(1f)) {DesktopUI(g)}
+                try {
+                    var time=System.nanoTime()
+                    fun picture():List<Byte> {
+                        repeat(4) {time+=50_000_000;scene.render(time).close()}
+                        return scene.render(time).use {it.encodeToData()!!.bytes.toList()}
+                    }
+                    fun mouse(type:PointerEventType,x:Float,button:PointerButton?=null)=
+                        scene.sendPointerEvent(type,Offset(x,350f),type=PointerType.Mouse,button=button,
+                            buttons=PointerButtons(isPrimaryPressed=type!=PointerEventType.Release))
+                    fun drag(from:Float) {
+                        mouse(PointerEventType.Press,from,PointerButton.Primary)
+                        for(i in 1..4)mouse(PointerEventType.Move,from+i*30)
+                        mouse(PointerEventType.Release,from+120,PointerButton.Primary)
+                    }
+                    var was=picture()
+                    assertEquals(was,picture(),"it stands still")
+                    val moves=listOf<Pair<String,()->Unit>>("a drag" to {drag(300f)},"another drag" to {drag(300f)},
+                        "the wheel" to {scene.sendPointerEvent(PointerEventType.Scroll,Offset(300f,350f),scrollDelta=Offset(0f,-4f),type=PointerType.Mouse)})
+                    for((what,move) in moves) {
+                        move()
+                        val next=picture()
+                        assertNotEquals(was,next,"$what shows")
+                        was=next
+                    }
+                } finally {scene.close()}
+            }
+        } finally {dir.deleteRecursively()}
     }
 
     @Test fun theReplayStepsPausesAndEnds()=runBlocking {
