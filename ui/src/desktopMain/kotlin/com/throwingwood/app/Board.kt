@@ -143,9 +143,11 @@ private fun Game.stepPlan(arc:Boolean,step:Int) {
             }
             if(s.stroke.phase!=TimedThrow.Phase.THROW) arm=s.stroke.arm(time)
             g.attempt { s.togoStep(time) }
-            if(s.wantsFrame) g.attempt { s.tick(dt) }
+            // asked before the step, which may be the last: what it moved is still to be drawn
+            val moves=s.wantsFrame
+            if(moves) g.attempt { s.tick(dt) }
             // a paused replay is one still picture
-            if(s.wantsFrame || !s.reduced && !(s.mode==Session.Mode.REPLAY && s.paused)) frame++
+            if(moves || s.wantsFrame || !s.reduced && !(s.mode==Session.Mode.REPLAY && s.paused)) frame++
         }
     }
     LaunchedEffect(s.verdict,s.moving) {
