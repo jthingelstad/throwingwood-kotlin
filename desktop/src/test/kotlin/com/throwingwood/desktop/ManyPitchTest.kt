@@ -144,6 +144,9 @@ class ManyPitchTest {
         people[0].pitch!!.startRace {stamp()}
         until("start") {fan.page==Page.BOARD && fan.pitch!!.n==1}
         assertEquals(12,fan.session.variant.child("lanes").length())
+        // the lanes' colours (Races.kt), the last lane's the gold
+        val heads=listOf(0x3b82f6,0xf08a24,0x8b5cf6,0x12a5a0,0xe64f9c,0x8a5a3c,0x64748b,0x7dd3fc,0xd8b4fe,0xfda4af,0x1e3a8a,0xffd23f)
+            .map {it or (0xff shl 24)}
         for((w,h) in listOf(900 to 600,1280 to 800)) {
             val scene=androidx.compose.ui.ImageComposeScene(w,h,androidx.compose.ui.unit.Density(1f)) {DesktopUI(fan)}
             val file=java.io.File("build/review/modes","TWELVE-$w.png").apply {parentFile.mkdirs()}
@@ -153,13 +156,16 @@ class ManyPitchTest {
                 scene.render(time).use {file.writeBytes(it.encodeToData()!!.bytes)}
             } finally {scene.close()}
             val image=javax.imageio.ImageIO.read(file)
-            // the last tile's coloured head, as wide as a name needs
-            val rows=(0 until h/3).count {y->
-                var run=0;var most=0
-                for(x in w/2 until w) {run=if(image.getRGB(x,y) and 0xffffff==0xffd23f)run+1 else 0;most=maxOf(most,run)}
-                most>=16
+            // one row crosses the coloured heads of all twelve tiles, each wide enough for its letters
+            val most=(0 until h/3).maxOf {y->
+                val seen=mutableSetOf<Int>();var run=0;var last=0
+                for(x in 0 until w) {
+                    val c=image.getRGB(x,y);run=if(c==last)run+1 else 1;last=c
+                    if(run==12)seen+=c
+                }
+                heads.count {it in seen}
             }
-            assertTrue(rows>=8,"$w by $h: the last lane is not to be seen ($rows)")
+            assertEquals(12,most,"$w by $h: the lanes to be seen")
         }
     }
 }
