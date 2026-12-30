@@ -88,6 +88,22 @@ class DroppedThrowTest {
     @Test fun aThrowCountsWhenThePlayerGoesHomeAtOnce()=with {goneAtOnce {it.home()}}
     @Test fun aThrowCountsWhenThePlayerWatchesAtOnce()=with {goneAtOnce {it.justWatch(it.pitch!!)}}
     @Test fun aThrowCountsWhenTheWindowIsMinimizedAtOnce()=with {goneAtOnce {it.minimized()}}
+    /** The whole match is asked for while the throw is worked out: the throw goes on top of it. */
+    private suspend fun PlayedPitch.overAState(late:Boolean) {
+        val g=ready()
+        g.session.slice=obj("steps" to 1)
+        g.throwNow(10.0)
+        assertTrue(g.session.pending,"the throw is still being worked out")
+        if(late)lag(g.pitch!!.you)
+        g.pitch!!.showAgain()
+        g.session.slice=obj("budgetMs" to 4)
+        if(late) {until("the throw is worked out") {!g.session.pending};catchUp()}
+        landed(1)
+        assertEquals(1,ids().toSet().size)
+        ready().throwNow(20.0);landed(2)
+    }
+    @Test fun aThrowCountsWhenTheWholeMatchComesMeanwhile()=with {overAState(false)}
+    @Test fun aThrowCountsWhenTheWholeMatchComesAfterIt()=with {overAState(true)}
     /** The other player misses a throw while away, and has it when they are back. */
     @Test fun aThrowMadeWhileTheOtherIsAwayIsTheirsOnReturn()=with {
         val g=ready();val other=games.single {it!==g}

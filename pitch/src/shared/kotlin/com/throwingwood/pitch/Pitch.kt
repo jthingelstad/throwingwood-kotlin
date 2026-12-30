@@ -679,9 +679,11 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             return post(Own(frame(action)))
         }
         val together=action.str("type") in TOGO
-        // the line dropped while the throw was computed: it waits for the join already on its way.
-        // Otherwise the engine has an action the pitch will never get: the next join takes the whole match
-        if(!canWrite && (connected || !held || own.isNotEmpty())) { held=false; return connect() }
+        // the line dropped while the throw was computed: it waits for the join already on its way, or for the
+        // state asked for meanwhile. Otherwise the engine has an action the pitch will never get: the next
+        // join takes the whole match
+        val waits=if(resyncing)own.none {!it.held} else !connected && held && own.isEmpty()
+        if(!canWrite && !waits) { held=false; return connect() }
         post(Own(frame(action).put("seq",seq+1),seq+1,hash,together))
         if(together)controls()
     }
