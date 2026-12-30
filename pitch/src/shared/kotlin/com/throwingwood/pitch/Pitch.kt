@@ -87,6 +87,8 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     internal var open: (String, WebSocketListener) -> WebSocket = api::open
     private var generation=0
     private var retry=0
+    /** When this connection joined. */
+    private var joinedAt=0L
     private var left=false
     private var wsJob: Job?=null
     private val memberKey = "pitch.$code." + if (observer) "observer" else "player"
@@ -390,6 +392,9 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
     private fun dropped(epoch: Int) {
         scope.launch {
             if (epoch!=generation || left) return@launch
+            // One that joins and is dropped at once, again and again, waits longer each time: only a
+            // connection that held for as long as the longest wait starts the waits anew.
+            if(connected && clock()-joinedAt>=Tunes.RETRY_MAX_MS)retry=0
             connected=false; status="Reconnecting…"; Crumbs.add("net","reconnecting"); update()
             delay(Tunes.retryWait(retry++))
             if (epoch==generation && !left) connect()
@@ -972,7 +977,7 @@ class Pitch(private val api: Transport, private val engines: LuaCatalog, private
             }
             f.str("key").takeIf { it.isNotEmpty() }?.let { api.vault.put("$memberKey.key",it) }
             serial=f.optInt("s"); version=f.optInt("v",version); members=f.getJSONArray("members")
-            host=f.str("host"); connected=true; retry=0; status=""; resyncing=false
+            host=f.str("host"); connected=true; joinedAt=clock(); status=""; resyncing=false
             Crumbs.add("net","open")
             // the document comes only when the version this client holds is not the current one
             if (f.has("doc")) doc=f.optJSONObject("doc") ?: obj()
