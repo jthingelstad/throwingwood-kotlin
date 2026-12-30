@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # one, or in THROWINGWOOD_REPOS for a worktree kept elsewhere. Only tagged or pinned commits
 # are read, never a working tree.
 REPOS = Path(os.environ.get("THROWINGWOOD_REPOS") or ROOT.parent)
-TAG = "v4.3.4"
+TAG = "v4.3.5"
 OLDER = []
 # Test-only web preview: keep just the files that differ from TAG.
 REFERENCE = "v4.0.18"

@@ -251,6 +251,10 @@ class Game(val context: Application,scope:CoroutineScope):
     override fun requestEnded(failure:Exception?) {
         if (failure is Refusal && failure.status==401 && !api.signedIn) clearAccount()
     }
+    /** Work on the screen's own thread that may fail: said to the player, never thrown at them. */
+    fun attempt(block:()->Unit) {
+        try { block() } catch(e: Exception) { problem(e) }
+    }
     fun runTask(show:Boolean=true, work: suspend () -> Unit) {
         scope.launch {
             if(show) busy=true

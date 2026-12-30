@@ -18,7 +18,7 @@ android {
         manifestPlaceholders["launcherName"] = "Throwing Wood"
         manifestPlaceholders["verifyLinks"] = "true"
         buildConfigField("boolean", "BETA", "false")
-        versionName = "4.3.4"
+        versionName = "4.3.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Debug and self-built APKs sign with this project's own debug key store, outside the

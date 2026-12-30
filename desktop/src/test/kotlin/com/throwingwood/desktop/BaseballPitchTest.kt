@@ -224,9 +224,9 @@ class BaseballPitchTest {
                     assertEquals(3,hello.optInt("rev"))
                     assertEquals("any",hello.str("variant"))
                     assertEquals(hello.str("role")=="player",hello.optBoolean("create"))
-                    assertEquals("4.3.4+engines",hello.child("me").str("engine"))
+                    assertEquals("4.3.5+engines",hello.child("me").str("engine"))
                 }
-                assertEquals("4.3.4",p.frames("start").last().child("meta").str("version"))
+                assertEquals("4.3.5",p.frames("start").last().child("meta").str("version"))
                 fun agree() {
                     assertEquals(setOf(p.hash),games.map {it.session.engine.call("hash").str("hash")}.toSet())
                     assertFalse(fan.pitch!!.canWrite || fan.session.local)
