@@ -107,7 +107,7 @@ fun waitingLine(room:Pitch,need:JSONObject,tx:Phrases):String? {
     }
     val away=room.away ?: return null
     // a mode's turn is its player's alone
-    if(room.modePitch)return tx("{0} is away. It is their turn: it keeps for a week.",away.name)
+    if(room.modePitch)return tx("It's {0}'s turn, but they're away. They have a week to throw.",away.name)
     val act=tx(when(away.kind) { "throw" -> "THROW"; "raise" -> "RAISE"; "punish" -> "PLACE"; else -> "PLAY" })
     val actor=away.actor
     return tx("{0} IS AWAY.",away.name.uppercase())+" "+when {

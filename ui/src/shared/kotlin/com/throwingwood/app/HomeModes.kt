@@ -581,7 +581,7 @@ private enum class TileIcon(vararg val paths:String) {
     Heading(tx(if(own)"New rules, new game" else if(old!=null)"This game can't go on" else if(waiting)"Your game is waiting" else if(mode.games.size>1)"Pick a game" else "Set up your game"))
     when {
         old!=null -> {
-            Copy(if(own)tx("A field kubb left standing is now placed on the baseline by hand, by the side that defended. The game you had going began under the old rules, so it can't go on. A new one is a tap away.")
+            Copy(if(own)tx("A field kubb left standing is now placed on the baseline by hand, by the side that defended. Your game started under the old rules, so you can't finish it. Start a new one.")
                 else tx("{0} has changed since you started it. Start a new one to play by the rules as they are now.",g.title(old.first)))
             if(mode.games.any(g::mayStart))Act(tx("NEW GAME"),"new-game",color=Gold) {fresh=true}
         }

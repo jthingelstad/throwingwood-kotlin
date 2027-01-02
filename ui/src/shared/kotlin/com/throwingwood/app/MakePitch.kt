@@ -108,14 +108,14 @@ internal fun Game.arrived(r:Pitch) {
 }
 
 private const val BAD_PIN="A PIN is four numbers. Or turn it off."
-private const val NAMELESS="Names can't be checked right now. Leave it empty and the pitch goes by its tag."
+private const val NAMELESS="Names can't be checked right now. Leave it empty and the pitch will use its tag."
 private const val UNREACHED="Couldn't reach the server. Check the connection and try again."
 private const val NOT_MADE="Couldn't make the pitch. Try again."
 private const val NO_POINT="Set where it is: use your location or pick a town."
 private val makeWords=mapOf(
     "make-signed-out" to "You were signed out. Sign in again to make this pitch.","signed-out" to "You were signed out. Sign in again to make this pitch.",
     "make-failed" to NOT_MADE,"access" to NOT_MADE,"bad-pin" to BAD_PIN,"bad-point" to NO_POINT,
-    "slow-down" to "Lots of new pitches from here just now. Wait a while and try again.")
+    "slow-down" to "Too many new pitches from here. Try again in a while.")
 
 /** The page: the card over the picked scene's pitch, its foot always in view. */
 @Composable internal fun MakePitch(g:Game) {
@@ -175,7 +175,7 @@ private val makeWords=mapOf(
                 InkField(d.name,tx("Name"),placeholder=tx("Like Lakeside Lawn"),words=true,done={make()}) {d.name=it.take(NAME_MAX);d.refused="";d.offers=emptyList()}
                 Note(tx(when {
                     d.refused.isNotEmpty() -> d.refused
-                    shape==null -> "No name? It goes by its tag."
+                    shape==null -> "If you leave this empty, the pitch uses its tag."
                     shape.optBoolean("ok") -> "Looks good."
                     else -> nameWord(shape.str("why"))
                 }),Modifier.semantics {liveRegion=LiveRegionMode.Polite})

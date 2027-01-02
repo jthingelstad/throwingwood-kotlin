@@ -225,7 +225,7 @@ internal suspend fun Game.askPitches() {
                     }
                 }
                 Box(Modifier.align(Alignment.CenterHorizontally).heightIn(min=48.dp).press(!g.busy,"delete-account") {
-                    g.ask(tx("Delete your account?"),listOf(tx("Your name, profile, badges and pitches go for good."),
+                    g.ask(tx("Delete your account?"),listOf(tx("Your name, profile, badges and pitches will be deleted."),
                         tx("Games you played stay in the other players' logs under your tag, {0}.",g.me.str("tag")),tx("This can't be undone.")),
                         tx("DELETE ACCOUNT"),"delete",desk.erase)
                 },Alignment.Center) {

@@ -102,7 +102,7 @@ internal fun Game.report(window:IntSize,density:Float):GameReport {
                     } catch(e:CancellationException) {throw e} catch(e:Exception) {
                         said=when((e as? Refusal)?.payload?.str("code")) {
                             "too-many" -> "Too many sent at once. Try again in a moment."
-                            "too-big" -> "That is too long to send."
+                            "too-big" -> "That's too long to send."
                             null -> "The server couldn't be reached."
                             else -> "That didn't work. Try again."
                         }
@@ -227,6 +227,6 @@ internal class PaintFit(private val b:Paint.Box,width:Float,most:Float) {
         val any=pad.strokes.isNotEmpty() && open
         Act(tx("UNDO"),"paint-undo",Modifier,enabled=any) {pad.undo()}
         Act(tx("CLEAR"),"paint-clear",Modifier,enabled=any) {pad.clear()}
-        if(pad.full)Copy(tx("That is as much paint as one report can carry."),Modifier.weight(1f),size=14)
+        if(pad.full)Copy(tx("That's all the paint you can use."),Modifier.weight(1f),size=14)
     }
 }

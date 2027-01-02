@@ -29,7 +29,7 @@ TEST_PATCH = TEST_ROOT+"/reference-engine"
 APPLE = "3dcc2abaeab68d03707f241398526d4e6caf784c"
 # The web, the reference client: contract/platforms.json and every file it names (its words
 # contract, the pitch server's conformance fixtures and its references), all in WEB_TESTS.
-WEB = "8e17aa5856c3c7dadeb8b429191892a4512640da"
+WEB = "71715d1367a711d6e6ce4cc86d80c181d0eabb16"
 # About's credits in every language (contract/about.json), which scripts/messages.py writes
 # into AboutCredits.kt: at its own commit, since a name there needs no new words.
 ABOUT = "ae51aea52bb7ad5e2550b58e3a599056efc6d74e"

@@ -253,11 +253,11 @@ internal val nameWords=mapOf(
     "short" to "That name is too short.","long" to "That name is too long.","handle" to "No emails or handles.",
     "link" to "No links.","character" to "Use letters, numbers, spaces and ' - . & only.","letter" to "A name needs a letter.",
     "digits" to "Too many numbers.","punctuation" to "Put ' - . & between letters.","clean" to "Take out the extra spaces.",
-    "text" to "That isn't a name.","default" to "That name is the game's own.","bot" to "Only bots are bots.",
-    "staff" to "That name sounds like it runs the game.","game" to "That name sounds like the game itself.",
+    "text" to "That isn't a name.","default" to "The game already uses that name.","bot" to "Only bots can be called Bot.",
+    "staff" to "That name sounds like it runs the game.","game" to "That name is too close to the game's name.",
     "house" to "That is a house pitch's name.","unavailable" to "Can't check names right now. Pick one instead.",
     "off" to "Pick a name the game makes.")
-internal const val UNKIND="Pick another name. That one isn't kind."
+internal const val UNKIND="Pick another name. Keep it friendly."
 internal const val NAME_MAX=24
 
 /** "Snow king", "Techno kubb B". */

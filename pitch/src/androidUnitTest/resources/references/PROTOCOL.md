@@ -966,6 +966,10 @@ it on every person's seat, and it changes there live with each `member`. The mat
 (`doc.match.players`) takes each seat's `throw` from its member's `me` at START (the
 engine's `pitch/lobby.lua`).
 
+A join says `throw` and `ready` afresh (server 84): a client leaves them out at Standard and
+until READY is pressed, so a member that comes back without one has none, whatever it had
+before it left. The other fields are merged. A join with no `me` changes nothing.
+
 **Locked for the match** (server 40). While a match runs (started, its last action not
 `over`), a member whose id is a seat of the match header keeps `me.throw` at that seat's
 `throw` (none when the seat has none), whatever a `me` or a join (a reconnect) says. The
@@ -1748,7 +1752,7 @@ else's to come before. So while one of its own is on its way an app
 does not compare `h`: the server's game has not got it yet.
 
 In a race a resignation sent in the count before GO is taken as of GO (server 77). Anything else
-sent before GO is refused.
+sent before GO is refused (`engine`, `before GO`; until server 83 a throw was taken as of GO).
 
 **Only bots left (server 79).** In Kubb 99, once every person is out and two bots or more play on,
 nobody waits for them: 3 s after the last person went out the server plays the bots' rest ahead of
@@ -2175,8 +2179,13 @@ Object, `tools/pitch-dev.mjs` and the tests' harness each run their effects thro
 | `wipe`        | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                          |
 | `note`        | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`, `own-away`); nothing else changes                                                         |
 
-With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
-with `write-first` before them. `push`, `listing`, `lobby` and `alarm` always come last.
+With `commitOrder: "relay-first"` the `persist` comes after the frames;
+with `write-first` (the default) before them. `push`, `listing`, `lobby` and `alarm` always come last.
+
+When an event fails halfway, as when its `persist` does (server 88), the pitch goes back to what is
+stored and closes every connection with code 1012. A client takes that as a lost line: it joins again
+and sends every action it has no answer to. The same holds for a pitch being made again from what
+is stored (server 89): if what fell due meanwhile cannot be kept, nobody joins that copy of it.
 
 ### Persisted records
 
@@ -2188,7 +2197,7 @@ is `[id, key]` of members who left or gave up their place.
 
 | Record      | Shape                                                                                                                                                                                                                                  | Written                                              |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces, record, recordAt }`                                                                         | every change                                         |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, leftAt, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces, record, recordAt }`                                                                 | every change                                         |
 | `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                                                                                                                  | each lobby write, and the pitch's own (section 4a)   |
 | `members`   | `[{ id, joined, since, role, me, on, key, addr?, card? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name; `card`: `{ acct, name, king, country, exp }`, section 3b)                                              | member changes                                       |
 | `match`     | `{ n, meta, h0, at, snap0, hosts, seats?, accounts? }` (`seats`: `{ A: [member id or null], B }` as START named them; `snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b; `lanes?`: a race of lanes, section 5b) | each start, and a host change during the match       |
