@@ -125,7 +125,7 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
         if(how=="dead heat")return Head(won,title,tx("Level to the last thousandth"))
         if(how=="time")return Head(won,title,tx("Most kubbs down at {0}",clock(v.optLong("limit",300000),0)))
         if(v.isCrowd) {
-            if(player==null || won)return Head(won,title,if(how in listOf("last","out"))tx("The last one in") else "")
+            if(player==null || won)return Head(won,title,if(how in listOf("last","out"))tx("The last one left") else "")
             if(v.lane(side).str("out")=="early")return Head(false,tx("Early king"),tx("The king fell before your {0} kubbs",v.optInt("kubbs",5)))
             return Head(false,title,tx("You came {0} of {1}",place(Races.front(v).indexOf(side)+1),v.laneIds().size))
         }
@@ -256,11 +256,11 @@ class RaceWords(internal val tx:Phrases,internal val name:(String)->String) {
         val order=Races.order(v)
         // somebody who only watched has no place in it
         if(side.isEmpty())return if(winner.isEmpty())Head(false,tx("Dead heat"),"")
-            else Head(false,tx("{0} wins",short(v,winner)),tx(if(v.str("how")=="time")"Ahead when time ran out" else "The last one in"))
+            else Head(false,tx("{0} wins",short(v,winner)),tx(if(v.str("how")=="time")"Ahead when time ran out" else "The last one left"))
         val place=v.lane(side).optInt("place",order.indexOf(side)+1)
         val came=tx("You came {0} of {1}",place(place),order.size)
         return when(winner) {
-            side -> Head(true,tx("You win"),tx(if(v.str("how")=="time")"Ahead when time ran out" else "The last one in"))
+            side -> Head(true,tx("You win"),tx(if(v.str("how")=="time")"Ahead when time ran out" else "The last one left"))
             "" -> Head(false,tx("Dead heat"),came)
             else -> Head(false,tx("{0} wins",short(v,winner)),came)
         }

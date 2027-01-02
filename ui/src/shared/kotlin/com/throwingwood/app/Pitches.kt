@@ -262,7 +262,7 @@ private val signedFilters=setOf("yours","following","played")
 private val moreFilters=listOf("need" to "Need players","following" to "Following","played" to "Played on","house" to "House","near" to "Near me","new" to "New","scene" to "By scene")
 /** What a filter with nothing in it says, and the line under that (the web's emptyWords). */
 private val emptyLines=mapOf(
-    "playing" to ("Nobody is playing right now." to "A house pitch always has a spot."),
+    "playing" to ("Nobody is playing right now." to "Try a house pitch. There are always bots to play."),
     "need" to ("No open spots right now." to "A house pitch always has one."),
     "yours" to ("No pitches yet." to "Pitches you make show here."),
     "following" to ("No pitches you follow yet." to "Follow a pitch from its card and it shows here."),

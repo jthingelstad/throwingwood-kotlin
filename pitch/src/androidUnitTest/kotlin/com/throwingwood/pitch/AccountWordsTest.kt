@@ -9,7 +9,7 @@ class AccountWordsTest {
     private fun words(status: Int, vararg fields: Pair<String, Any?>) = AccountWords.of(Refusal(status, obj(*fields)))
 
     @Test fun `a wrong code is said as the web says it`() {
-        assertEquals("That code isn't right. Check the mail and try again.",
+        assertEquals("That code isn't right. Check your email and try again.",
             words(400, "error" to "bad-code", "message" to "That code is not right."))
         assertEquals("Too many tries. Wait a few minutes and try again.", words(429, "error" to "slow-down"))
     }

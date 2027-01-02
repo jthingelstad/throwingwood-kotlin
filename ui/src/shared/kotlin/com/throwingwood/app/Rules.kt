@@ -46,7 +46,7 @@ import org.json.JSONObject
                 val name=if(view?.isMany==true)g.title(KubbMode.MANY) else if(mode==HomeMode.SPEED)tx("King Race") else mode.title
                 Text(name,Modifier.semantics {heading()},fontFamily=Head,fontSize=(if(side)27 else 38).sp,lineHeight=(if(side)28 else 39).sp,color=Ink)
                 when(mode) {
-                    HomeMode.BASEBALL -> Copy(tx("Kubb in turns, with innings and runs: not baseball with a bat. Same wood, same throw."))
+                    HomeMode.BASEBALL -> Copy(tx("Kubb with innings and runs. You throw the same way."))
                     HomeMode.POWER -> Copy(tx("Kubb, but your throws earn power. Spend it on moves."))
                     else -> Unit
                 }
@@ -179,7 +179,7 @@ private val powerDoes=mapOf("lowg" to "This throw floats at half gravity","giant
         tx("Topple the king before your five are down and you are out."),
         tx("After five minutes, the most kubbs down wins."))
     if(view==null)Heading(tx("Last one standing"),24)
-    if(view==null || view.isMany)list(tx("{0} players, each on their own pitch, all at once. The last one in wins.",view?.laneIds()?.size ?: 8),
+    if(view==null || view.isMany)list(tx("{0} players, each on their own pitch, all at once. The last one left wins.",view?.laneIds()?.size ?: 8),
         tx("A kubb you knock down flies to a rival, or stops one coming at you."),
         tx("Kubbs sent to you stand in your field, with their sender's number. Take those first, then your five, then the king."),
         tx("Your field holds {0}. One more and your pitch cracks. {1} cracks and you are out.",5,3),
